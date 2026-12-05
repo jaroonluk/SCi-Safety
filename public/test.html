@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SCi-Safety · Server Test</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ink: #1c1917;
+            --muted: #78716c;
+            --ok: #047857;
+            --ok-bg: #ecfdf5;
+            --line: #fecdd3;
+            --help: #9f1239;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 1.5rem;
+            font-family: "IBM Plex Sans Thai", sans-serif;
+            color: var(--ink);
+            background:
+                radial-gradient(circle at top right, rgba(190, 18, 60, 0.12), transparent 40%),
+                #fdf8f6;
+        }
+        .card {
+            width: min(36rem, 100%);
+            padding: 1.6rem 1.5rem 1.4rem;
+            border-radius: 18px;
+            border: 1px solid var(--line);
+            background: #fff;
+            box-shadow: 0 12px 28px rgba(159, 18, 57, 0.08);
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.35rem 0.75rem;
+            border-radius: 999px;
+            background: var(--ok-bg);
+            color: var(--ok);
+            font-weight: 700;
+            font-size: 0.92rem;
+        }
+        .dot {
+            width: 0.65rem;
+            height: 0.65rem;
+            border-radius: 50%;
+            background: var(--ok);
+            box-shadow: 0 0 0 4px rgba(4, 120, 87, 0.15);
+        }
+        h1 {
+            margin: 0.9rem 0 0.35rem;
+            font-size: 1.55rem;
+            line-height: 1.3;
+        }
+        p {
+            margin: 0 0 1rem;
+            color: var(--muted);
+            line-height: 1.6;
+        }
+        dl {
+            margin: 0;
+            display: grid;
+            gap: 0.65rem;
+        }
+        div.row {
+            display: grid;
+            grid-template-columns: 8.5rem 1fr;
+            gap: 0.5rem;
+            padding: 0.7rem 0.8rem;
+            border-radius: 12px;
+            background: #fdf8f6;
+            border: 1px solid #f3e4e1;
+        }
+        dt {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.88rem;
+            font-weight: 700;
+        }
+        dd {
+            margin: 0;
+            font-weight: 700;
+            word-break: break-all;
+        }
+        .foot {
+            margin-top: 1rem;
+            font-size: 0.88rem;
+            color: var(--muted);
+        }
+        .foot strong { color: var(--help); }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <div class="badge"><span class="dot" aria-hidden="true"></span> Server OK</div>
+        <h1>โดเมนนี้ทำงานได้แล้ว</h1>
+        <p>หน้านี้เป็นไฟล์ทดสอบแบบคงที่ของระบบ SCi-Safety หากเปิดหน้านี้ได้ แสดงว่าเว็บเซิร์ฟเวอร์และโดเมนชี้มาถูกที่</p>
+
+        <dl>
+            <div class="row">
+                <dt>Host</dt>
+                <dd id="host">-</dd>
+            </div>
+            <div class="row">
+                <dt>URL</dt>
+                <dd id="url">-</dd>
+            </div>
+            <div class="row">
+                <dt>เวลาบนเบราว์เซอร์</dt>
+                <dd id="now">-</dd>
+            </div>
+            <div class="row">
+                <dt>ไฟล์ทดสอบ</dt>
+                <dd>/test.html</dd>
+            </div>
+        </dl>
+
+        <p class="foot">โปรเจกต์: <strong>SCi-Safety</strong> · คณะวิทยาศาสตร์ มข.</p>
+    </main>
+
+    <script>
+        document.getElementById('host').textContent = location.host || '-';
+        document.getElementById('url').textContent = location.href;
+        document.getElementById('now').textContent = new Date().toLocaleString('th-TH', {
+            dateStyle: 'medium',
+            timeStyle: 'medium',
+        });
+    </script>
+</body>
+</html>

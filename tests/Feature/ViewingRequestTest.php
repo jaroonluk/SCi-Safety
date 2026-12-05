@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\RequestStatus;
+use App\Enums\UserRole;
 use App\Models\Building;
 use App\Models\User;
 use App\Models\ViewingRequest;
@@ -117,9 +119,50 @@ class ViewingRequestTest extends TestCase
         $this->assertDatabaseCount('viewing_requests', 0);
     }
 
-    private function payload(): array
+    public function test_officer_can_record_on_behalf_and_skip_own_approval(): void
     {
-        return [
+        $officer = User::factory()->create(['role' => UserRole::CctvAdmin, 'email' => 'officer@kku.ac.th']);
+        $director = User::factory()->create(['role' => UserRole::Director]);
+
+        $this->actingAs($officer)
+            ->get(route('requests.create'))
+            ->assertOk()
+            ->assertSee('บันทึกแทนผู้แจ้ง')
+            ->assertSee('ข้ามขั้นอนุมัติของเจ้าหน้าที่');
+
+        $this->actingAs($officer)
+            ->post(route('requests.store'), $this->payload([
+                'on_behalf' => '1',
+                'intake_channel' => 'โทรศัพท์',
+                'informant_name' => 'สมชาย ใจดี',
+                'on_behalf_reason' => 'ผู้แจ้งไม่สะดวกใช้ระบบ',
+                'technical_result' => 'found',
+                'technical_note' => 'พบภาพชัดเจนในช่วงเวลาที่แจ้ง',
+            ]))
+            ->assertRedirect();
+
+        $request = ViewingRequest::query()->latest('id')->first();
+        $this->assertNotNull($request);
+        $this->assertTrue($request->on_behalf);
+        $this->assertSame('approve', $request->officer_decision);
+        $this->assertSame($officer->id, $request->officer_reviewed_by_id);
+        $this->assertSame($officer->id, $request->recorded_by_id);
+        $this->assertSame(RequestStatus::PendingDirector, $request->status);
+        $this->assertSame('สมชาย ใจดี', $request->informant_name);
+
+        $this->actingAs($director)
+            ->get(route('requests.show', $request))
+            ->assertOk()
+            ->assertSee('พิจารณาคำขอ')
+            ->assertSee('เจ้าหน้าที่บันทึกแทนผู้แจ้ง')
+            ->assertSee('สมชาย ใจดี')
+            ->assertSee($officer->email)
+            ->assertDontSee('ข้อมูลที่ท่านกรอก');
+    }
+
+    private function payload(array $overrides = []): array
+    {
+        return array_merge([
             'incident_type' => 'lost_property',
             'purpose' => 'ตามหาโน้ตบุ๊กที่หายในอาคารเรียน',
             'started_at' => now()->subHours(2)->format('Y-m-d\TH:i'),
@@ -133,6 +176,6 @@ class ViewingRequestTest extends TestCase
             'phone' => '0812345678',
             'privacy_notice_version' => \App\Models\PrivacyNotice::current()->version,
             'privacy_accepted' => '1',
-        ];
+        ], $overrides);
     }
 }

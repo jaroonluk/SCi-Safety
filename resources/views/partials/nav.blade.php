@@ -6,11 +6,11 @@
     $primary = [];
     $more = [];
     $showCreate = false;
+    $createLabel = 'แจ้งเรื่องดูภาพ';
 
     if ($user->role === \App\Enums\UserRole::SuperAdmin) {
         $primary[] = $link('admin.users', 'users', 'สิทธิ์', '', ['admin.users']);
         $more = [
-            $link('admin.rules', 'route', 'เส้นทางคำขอ', 'กำหนดว่าคำขอแต่ละประเภทผ่านผู้ใด', ['admin.rules'], 'งานระบบ'),
             $link('admin.audit', 'document', 'บันทึกการใช้งาน', 'ตรวจย้อนหลังแบบอ่านอย่างเดียว', ['admin.audit'], 'งานระบบ'),
             $link('cameras.index', 'camera', 'ทะเบียนกล้อง', 'จุดติดตั้งและสถานะกล้อง', ['cameras.index'], 'งานระบบ'),
             $link('reports.index', 'chart', 'รายงาน', 'สถิติและจุดบกพร่องสำหรับที่ประชุม', ['reports.index'], 'งานระบบ'),
@@ -34,6 +34,7 @@
     } elseif ($user->hasRole(\App\Enums\UserRole::CctvAdmin)) {
         $primary[] = $link('queue', 'clipboard', 'ตรวจสอบคำขอ', '', ['queue']);
         $showCreate = true;
+        $createLabel = 'บันทึกคำขอแทน';
         $more = [
             $link('cameras.index', 'camera', 'ทะเบียนกล้อง', 'ตรวจประจำเดือน งานซ่อม และจุดเสี่ยง', ['cameras.index'], 'งานกล้อง'),
             $link('requests.index', 'clipboard', 'ติดตามคำขอ', 'สถานะคำขอและนัดดูภาพ', ['requests.index', 'requests.show', 'appointments.index']),
@@ -59,7 +60,7 @@
         </ul>
     </nav>
     @if ($showCreate)
-        <a class="btn btn-solid" href="{{ route('requests.create') }}" @if (request()->routeIs('requests.create')) aria-current="page" @endif><x-icon name="help" /> แจ้งเรื่องดูภาพ</a>
+        <a class="btn btn-solid" href="{{ route('requests.create') }}" @if (request()->routeIs('requests.create')) aria-current="page" @endif><x-icon name="help" /> {{ $createLabel }}</a>
     @endif
     @if ($more !== [])
         <details class="more" @if ($moreActive) open @endif>

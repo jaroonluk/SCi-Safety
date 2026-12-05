@@ -9,9 +9,8 @@ use App\Models\Camera;
 use App\Models\CoverageGap;
 use App\Models\RepairTicket;
 use App\Models\ViewingRequest;
-use App\Models\WorkflowRule;
 use Illuminate\Contracts\View\View;
-use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
@@ -21,16 +20,56 @@ class ReportController extends Controller
         $requests = ViewingRequest::query()->get();
         $closed = $requests->whereIn('status', [RequestStatus::Closed, RequestStatus::Viewed, RequestStatus::Rejected, RequestStatus::NoFootage]);
         $approved = $requests->whereIn('status', [RequestStatus::Approved, RequestStatus::Scheduled, RequestStatus::Viewed, RequestStatus::Closed]);
-        $decided = $approved->count() + $requests->where('status', RequestStatus::Rejected)->count();
+        $rejected = $requests->where('status', RequestStatus::Rejected);
+        $noFootage = $requests->where('status', RequestStatus::NoFootage);
+        $pending = $requests->whereIn('status', [
+            RequestStatus::Submitted,
+            RequestStatus::PendingDirector,
+            RequestStatus::PendingDean,
+            RequestStatus::MoreInfo,
+        ]);
+        $decided = $approved->count() + $rejected->count();
 
         return view('reports.index', [
             'total' => $requests->count(),
-            'pending' => $requests->whereIn('status', [RequestStatus::Submitted, RequestStatus::PendingDirector, RequestStatus::PendingDean, RequestStatus::MoreInfo])->count(),
+            'pending' => $pending->count(),
             'approvalRate' => $decided === 0 ? 0 : (int) round(($approved->count() / $decided) * 100),
             'averageDays' => $this->averageDays($closed),
             'gaps' => CoverageGap::query()->latest()->limit(20)->get(),
             'cameras' => Camera::query()->count(),
             'openTickets' => RepairTicket::query()->where('status', '!=', 'done')->count(),
+            'statusChart' => $this->proportionChart(
+                $requests->groupBy(fn (ViewingRequest $row) => $row->status->value),
+                collect(RequestStatus::cases())->mapWithKeys(fn (RequestStatus $status) => [
+                    $status->value => [
+                        'label' => $status->label(),
+                        'color' => $this->statusColor($status),
+                    ],
+                ]),
+            ),
+            'incidentChart' => $this->proportionChart(
+                $requests->groupBy(fn (ViewingRequest $row) => $row->incident_type->value),
+                collect(IncidentType::cases())->mapWithKeys(fn (IncidentType $type) => [
+                    $type->value => [
+                        'label' => $type->label(),
+                        'color' => $this->incidentColor($type),
+                    ],
+                ]),
+            ),
+            'outcomeChart' => $this->proportionChart(
+                collect([
+                    'pending' => $pending,
+                    'approved' => $approved,
+                    'rejected' => $rejected,
+                    'no_footage' => $noFootage,
+                ]),
+                collect([
+                    'pending' => ['label' => 'อยู่ระหว่างดำเนินการ', 'color' => '#d97706'],
+                    'approved' => ['label' => 'เห็นชอบให้นัดดูภาพ', 'color' => '#047857'],
+                    'rejected' => ['label' => 'ไม่เห็นชอบ', 'color' => '#be123c'],
+                    'no_footage' => ['label' => 'ไม่พบภาพ / ไม่มีกล้อง', 'color' => '#78716c'],
+                ]),
+            ),
         ]);
     }
 
@@ -63,27 +102,88 @@ class ReportController extends Controller
         ]);
     }
 
-    public function rules(): View
+    /**
+     * @param  Collection<string, Collection<int, mixed>>  $groups
+     * @param  Collection<string, array{label: string, color: string}>  $meta
+     * @return array{total: int, items: list<array{key: string, label: string, color: string, count: int, percent: float}>}
+     */
+    private function proportionChart(Collection $groups, Collection $meta): array
     {
-        $order = array_flip(array_map(fn (IncidentType $type) => $type->value, IncidentType::cases()));
+        $items = [];
+        $total = 0;
 
-        return view('admin.rules', [
-            'rules' => WorkflowRule::query()->get()->sortBy(fn (WorkflowRule $rule) => $order[$rule->incident_type] ?? 99)->values(),
-        ]);
+        foreach ($meta as $key => $info) {
+            $count = $groups->get($key)?->count() ?? 0;
+            $total += $count;
+            if ($count > 0) {
+                $items[] = [
+                    'key' => $key,
+                    'label' => $info['label'],
+                    'color' => $info['color'],
+                    'count' => $count,
+                    'percent' => 0.0,
+                ];
+            }
+        }
+
+        foreach ($groups as $key => $group) {
+            if ($meta->has($key)) {
+                continue;
+            }
+            $count = $group->count();
+            $total += $count;
+            if ($count > 0) {
+                $items[] = [
+                    'key' => (string) $key,
+                    'label' => (string) $key,
+                    'color' => '#a8a29e',
+                    'count' => $count,
+                    'percent' => 0.0,
+                ];
+            }
+        }
+
+        foreach ($items as $index => $item) {
+            $items[$index]['percent'] = $total === 0
+                ? 0.0
+                : round(($item['count'] / $total) * 100, 1);
+        }
+
+        usort($items, fn (array $a, array $b) => $b['count'] <=> $a['count']);
+
+        return [
+            'total' => $total,
+            'items' => $items,
+        ];
     }
 
-    public function updateRule(Request $request, WorkflowRule $rule): \Illuminate\Http\RedirectResponse
+    private function statusColor(RequestStatus $status): string
     {
-        $data = $request->validate(['approver' => ['required', 'in:admin,director,dean']]);
-        $before = $rule->approver;
-        $rule->update($data);
-        app(\App\Services\AuditLogger::class)->record($request->user(), 'workflow.updated', [
-            'incident_type' => $rule->incident_type,
-            'before' => $before,
-            'after' => $rule->approver,
-        ], $request, $rule->getMorphClass(), $rule->id);
+        return match ($status) {
+            RequestStatus::Submitted => '#d97706',
+            RequestStatus::MoreInfo => '#ea580c',
+            RequestStatus::PendingDirector => '#0369a1',
+            RequestStatus::PendingDean => '#0f766e',
+            RequestStatus::PendingPdpa => '#0f766e',
+            RequestStatus::Approved => '#059669',
+            RequestStatus::Scheduled => '#0284c7',
+            RequestStatus::Viewed => '#0891b2',
+            RequestStatus::Closed => '#57534e',
+            RequestStatus::Rejected => '#be123c',
+            RequestStatus::NoFootage => '#78716c',
+        };
+    }
 
-        return back()->with('status', 'ปรับเส้นทางคำขอแล้ว');
+    private function incidentColor(IncidentType $type): string
+    {
+        return match ($type) {
+            IncidentType::LostProperty => '#d97706',
+            IncidentType::Accident => '#e11d48',
+            IncidentType::Exam => '#2563eb',
+            IncidentType::External => '#0f766e',
+            IncidentType::Urgent => '#b91c1c',
+            IncidentType::Other => '#78716c',
+        };
     }
 
     private function averageDays($closed): int

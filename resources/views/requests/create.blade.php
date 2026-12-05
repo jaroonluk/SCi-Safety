@@ -11,6 +11,10 @@
         if ($errors->hasAny(['privacy_accepted', 'privacy_notice_version'])) {
             $openStep = 3;
         }
+        if ($errors->hasAny(['intake_channel', 'informant_name', 'on_behalf_reason', 'technical_result', 'technical_note', 'gap_priority', 'on_behalf'])) {
+            $openStep = 2;
+        }
+        $onBehalfChecked = (bool) old('on_behalf', false);
         $zones = [
             ['label' => 'โถงทางเดิน', 'icon' => 'route'],
             ['label' => 'หน้าห้องเรียน', 'icon' => 'door'],
@@ -35,8 +39,14 @@
         <header class="create-hero">
             <span class="create-hero-icon" aria-hidden="true"><x-icon name="eye" /></span>
             <div>
-                <h1>แจ้งเรื่องที่ต้องการดูภาพ</h1>
-                <p class="lead">แบ่งเป็น 3 ขั้นสั้น ๆ ท่านพักระหว่างขั้นได้ ระบบยังไม่ส่งจนกว่าจะถึงขั้นสุดท้าย</p>
+                <h1>{{ $onBehalf ? 'บันทึกคำขอ / แจ้งเรื่องดูภาพ' : 'แจ้งเรื่องที่ต้องการดูภาพ' }}</h1>
+                <p class="lead">
+                    @if ($onBehalf)
+                        หากผู้แจ้งกรอกเองไม่ได้ ให้ติ๊ก “บันทึกแทนผู้แจ้ง” ในขั้นที่ 2 ระบบจะส่งผู้อำนวยการกองทันที โดยไม่ต้องอนุมัติซ้ำในฐานะเจ้าหน้าที่
+                    @else
+                        แบ่งเป็น 3 ขั้นสั้น ๆ ท่านพักระหว่างขั้นได้ ระบบยังไม่ส่งจนกว่าจะถึงขั้นสุดท้าย
+                    @endif
+                </p>
             </div>
         </header>
 
@@ -287,12 +297,56 @@
             </div>
 
             @if ($onBehalf)
-                <div class="form-block tone-indigo">
-                    <h3 class="form-block-title"><x-icon name="staff" /> บันทึกแทนผู้แจ้ง</h3>
-                    <label class="check"><input type="checkbox" name="on_behalf" value="1" @checked(old('on_behalf'))> <span>บันทึกคำขอแทนผู้แจ้ง</span></label>
-                    <label class="field field-icon"><span class="field-label"><x-icon name="route" /> ช่องทางที่รับเรื่อง</span><input name="intake_channel" value="{{ old('intake_channel') }}"></label>
-                    <label class="field field-icon"><span class="field-label"><x-icon name="person" /> ชื่อผู้แจ้งตัวจริง</span><input name="informant_name" value="{{ old('informant_name') }}"></label>
-                    <label class="field field-icon"><span class="field-label"><x-icon name="message" /> เหตุผลที่บันทึกแทน</span><textarea name="on_behalf_reason">{{ old('on_behalf_reason') }}</textarea></label>
+                <div class="form-block tone-indigo" id="on-behalf-block">
+                    <h3 class="form-block-title"><x-icon name="users" /> บันทึกแทนผู้แจ้ง (เจ้าหน้าที่)</h3>
+                    <p class="on-behalf-hint">ใช้เมื่อผู้ต้องการขอดูภาพกรอกฟอร์มเองไม่ได้ เมื่อบันทึกแล้วระบบถือว่าเจ้าหน้าที่เห็นชอบแล้ว และส่งผู้อำนวยการกองพิจารณาทันที</p>
+                    <label class="check">
+                        <input type="checkbox" name="on_behalf" id="on-behalf-toggle" value="1" @checked($onBehalfChecked)>
+                        <span>บันทึกคำขอแทนผู้แจ้ง และข้ามขั้นอนุมัติของเจ้าหน้าที่</span>
+                    </label>
+                    <div id="on-behalf-fields" @unless($onBehalfChecked) hidden @endunless>
+                        <div class="grid-2 step-fields" style="margin-top:0.85rem">
+                            <label class="field field-icon">
+                                <span class="field-label"><x-icon name="route" /> ช่องทางที่รับเรื่อง</span>
+                                <input name="intake_channel" value="{{ old('intake_channel') }}" placeholder="เช่น โทรศัพท์ / Walk-in / หนังสือ" data-on-behalf-required>
+                                @error('intake_channel') <span class="error">{{ $message }}</span> @enderror
+                            </label>
+                            <label class="field field-icon">
+                                <span class="field-label"><x-icon name="person" /> ชื่อผู้แจ้งตัวจริง</span>
+                                <input name="informant_name" value="{{ old('informant_name') }}" placeholder="ชื่อ-นามสกุลผู้ต้องการขอดูภาพ" data-on-behalf-required>
+                                @error('informant_name') <span class="error">{{ $message }}</span> @enderror
+                            </label>
+                        </div>
+                        <label class="field field-icon">
+                            <span class="field-label"><x-icon name="message" /> เหตุผลที่บันทึกแทน</span>
+                            <textarea name="on_behalf_reason" placeholder="เช่น ผู้แจ้งไม่สะดวกใช้ระบบ / สูอายุ / แจ้งทางโทรศัพท์" data-on-behalf-required>{{ old('on_behalf_reason') }}</textarea>
+                            @error('on_behalf_reason') <span class="error">{{ $message }}</span> @enderror
+                        </label>
+                        <label class="field field-icon">
+                            <span class="field-label"><x-icon name="camera" /> ผลตรวจกล้อง</span>
+                            <select name="technical_result" data-on-behalf-required>
+                                <option value="">เลือกผลตรวจ</option>
+                                @foreach ($technicalResults as $result)
+                                    <option value="{{ $result->value }}" @selected(old('technical_result') === $result->value)>{{ $result->label() }}</option>
+                                @endforeach
+                            </select>
+                            @error('technical_result') <span class="error">{{ $message }}</span> @enderror
+                        </label>
+                        <label class="field field-icon">
+                            <span class="field-label"><x-icon name="message" /> ข้อความถึงผู้บริหาร</span>
+                            <textarea name="technical_note" placeholder="สรุปผลตรวจกล้องและความเห็นของเจ้าหน้าที่" data-on-behalf-required>{{ old('technical_note') }}</textarea>
+                            @error('technical_note') <span class="error">{{ $message }}</span> @enderror
+                        </label>
+                        <label class="field field-icon" id="gap-priority-field" @unless(in_array(old('technical_result'), ['camera_fault','recorder_fault','blind_spot','retention_expired'], true)) hidden @endunless>
+                            <span class="field-label"><x-icon name="alert" /> ความสำคัญของจุดที่ไม่มีภาพ</span>
+                            <select name="gap_priority">
+                                <option value="medium" @selected(old('gap_priority', 'medium') === 'medium')>ปานกลาง</option>
+                                <option value="high" @selected(old('gap_priority') === 'high')>สูง</option>
+                                <option value="low" @selected(old('gap_priority') === 'low')>ต่ำ</option>
+                            </select>
+                            @error('gap_priority') <span class="error">{{ $message }}</span> @enderror
+                        </label>
+                    </div>
                 </div>
             @endif
 
@@ -488,6 +542,11 @@
         .form-block.tone-blue { border-color: #bfdbfe; background: linear-gradient(180deg, #eff6ff 0%, #ffffff 42%); }
         .form-block.tone-slate { border-color: #cbd5e1; background: linear-gradient(180deg, #f8fafc 0%, #ffffff 42%); }
         .form-block.tone-indigo { border-color: #c7d2fe; background: linear-gradient(180deg, #eef2ff 0%, #ffffff 42%); }
+        .on-behalf-hint {
+            margin: 0 0 0.85rem;
+            color: var(--muted);
+            line-height: 1.55;
+        }
         .form-block-title {
             display: inline-flex;
             align-items: center;
@@ -920,6 +979,44 @@
         };
         syncChoiceCards('.incident-card');
         syncChoiceCards('.urgency-card');
+
+        (() => {
+            const toggle = document.getElementById('on-behalf-toggle');
+            const fields = document.getElementById('on-behalf-fields');
+            const gapField = document.getElementById('gap-priority-field');
+            const resultSelect = form.querySelector('[name="technical_result"]');
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (!toggle || !fields) return;
+
+            const lacksFootage = new Set(['camera_fault', 'recorder_fault', 'blind_spot', 'retention_expired']);
+
+            const syncOnBehalf = () => {
+                const on = toggle.checked;
+                fields.hidden = !on;
+                fields.querySelectorAll('[data-on-behalf-required]').forEach((field) => {
+                    field.required = on;
+                    if (!on) field.setCustomValidity('');
+                });
+                if (submitBtn) {
+                    submitBtn.innerHTML = on
+                        ? '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.2l2.4 2.4L16.2 9"/></svg> บันทึกและส่งผู้อำนวยการกอง'
+                        : '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.2l2.4 2.4L16.2 9"/></svg> ส่งคำขอ';
+                }
+                syncGap();
+            };
+
+            const syncGap = () => {
+                if (!gapField || !resultSelect) return;
+                const needGap = toggle.checked && lacksFootage.has(resultSelect.value);
+                gapField.hidden = !needGap;
+                const gapSelect = gapField.querySelector('select');
+                if (gapSelect) gapSelect.required = needGap;
+            };
+
+            toggle.addEventListener('change', syncOnBehalf);
+            resultSelect?.addEventListener('change', syncGap);
+            syncOnBehalf();
+        })();
 
         const floorInput = document.getElementById('floor');
         const locationInput = document.getElementById('location');

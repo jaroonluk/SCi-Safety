@@ -66,8 +66,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/admin/users/{user}/role', [UserRoleController::class, 'update'])->name('admin.users.role');
         Route::post('/admin/covers', [UserRoleController::class, 'cover'])->name('admin.covers.store');
         Route::get('/admin/audit', [ReportController::class, 'audit'])->name('admin.audit');
-        Route::get('/admin/rules', [ReportController::class, 'rules'])->name('admin.rules');
-        Route::post('/admin/rules/{rule}', [ReportController::class, 'updateRule'])->name('admin.rules.update');
         Route::post('/admin/users/{user}/impersonate', [ImpersonationController::class, 'start'])
             ->name('admin.impersonate');
     });

@@ -49,14 +49,8 @@ class RoleWorkflowTest extends TestCase
         $this->actingAs($pdpa)->get(route('queue'))->assertForbidden();
 
         $this->actingAs($super)->get(route('admin.users'))->assertOk()->assertSee('กำหนดสิทธิผู้ใช้งาน');
-        $this->actingAs($super)->get(route('admin.rules'))
-            ->assertOk()
-            ->assertSee('อุบัติเหตุ')
-            ->assertSee('เหตุการณ์สอบ')
-            ->assertSee('ทรัพย์สินสูญหาย')
-            ->assertSee('คำขอจากหน่วยงานภายนอก')
-            ->assertDontSee('accident');
         $this->actingAs($super)->get(route('admin.audit'))->assertOk();
+        $this->actingAs($super)->get('/admin/rules')->assertNotFound();
         $this->actingAs($super)->get(route('cameras.index'))->assertOk();
         $this->actingAs($super)->get(route('queue'))->assertForbidden();
         $this->actingAs($super)->post(route('requests.decide', $this->request($requester)), [

@@ -192,6 +192,10 @@ class ViewingRequest extends Model
         $stopped = in_array($this->status, [RequestStatus::Rejected, RequestStatus::NoFootage], true);
         $nearEnd = $this->status === RequestStatus::Viewed;
 
+        if ($this->on_behalf && $this->officer_decision === 'approve') {
+            $definitions[1]['hint'] = 'เจ้าหน้าที่บันทึกแทนผู้แจ้งและเห็นชอบแล้ว';
+        }
+
         if ($this->status === RequestStatus::PendingDean) {
             $definitions[2]['hint'] = 'อยู่ที่รองคณบดีฝ่ายบริหารพิจารณา';
         } elseif ($this->status === RequestStatus::PendingDirector) {

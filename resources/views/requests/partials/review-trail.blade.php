@@ -31,6 +31,24 @@
                     </div>
                 </div>
                 <div class="review-card-body">
+                    @if ($viewingRequest->on_behalf)
+                        <div class="review-fact">
+                            <span>ลักษณะการรับเรื่อง</span>
+                            <strong>เจ้าหน้าที่บันทึกแทนผู้แจ้ง · ข้ามขั้นอนุมัติเจ้าหน้าที่แล้ว</strong>
+                        </div>
+                        @if ($viewingRequest->informant_name)
+                            <div class="review-fact">
+                                <span>ผู้แจ้งตัวจริง</span>
+                                <strong>{{ $viewingRequest->informant_name }}</strong>
+                            </div>
+                        @endif
+                        @if ($viewingRequest->intake_channel)
+                            <div class="review-fact">
+                                <span>ช่องทางรับเรื่อง</span>
+                                <strong>{{ $viewingRequest->intake_channel }}</strong>
+                            </div>
+                        @endif
+                    @endif
                     @if ($viewingRequest->technical_result)
                         <div class="review-fact">
                             <span>ผลตรวจกล้อง</span>
@@ -47,6 +65,12 @@
                         <div class="review-note">
                             <span>ข้อความถึงผู้บริหาร / ผู้ยื่น</span>
                             <p>{{ $viewingRequest->technical_note }}</p>
+                        </div>
+                    @endif
+                    @if ($viewingRequest->on_behalf_reason)
+                        <div class="review-note">
+                            <span>เหตุผลที่บันทึกแทน</span>
+                            <p>{{ $viewingRequest->on_behalf_reason }}</p>
                         </div>
                     @endif
                 </div>

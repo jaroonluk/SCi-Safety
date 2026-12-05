@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Enums\IncidentType;
 use App\Enums\RequestStatus;
+use App\Enums\TechnicalResult;
 use App\Enums\UserRole;
+use App\Models\CoverageGap;
 use App\Models\PrivacyNotice;
 use App\Models\ViewingRequest;
 use App\Services\AuditLogger;
+use App\Services\RequestWorkflow;
 use App\Support\BuildingCatalog;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -17,12 +20,16 @@ use Illuminate\Validation\Rule;
 
 class ViewingRequestController extends Controller
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly RequestWorkflow $workflow,
+    ) {}
 
     public function create(): View
     {
         return view('requests.create', [
             'incidentTypes' => IncidentType::cases(),
+            'technicalResults' => TechnicalResult::cases(),
             'notice' => PrivacyNotice::current(),
             'onBehalf' => $this->requestUserCanRecordForOthers(),
             'buildingCatalog' => BuildingCatalog::forForm(),
@@ -58,12 +65,21 @@ class ViewingRequestController extends Controller
             'intake_channel' => [Rule::requiredIf($onBehalf), 'nullable', 'string', 'max:80'],
             'informant_name' => [Rule::requiredIf($onBehalf), 'nullable', 'string', 'max:160'],
             'on_behalf_reason' => [Rule::requiredIf($onBehalf), 'nullable', 'string', 'max:1000'],
+            'technical_result' => [Rule::requiredIf($onBehalf), 'nullable', Rule::enum(TechnicalResult::class)],
+            'technical_note' => [Rule::requiredIf($onBehalf), 'nullable', 'string', 'max:2000'],
+            'gap_priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
             'privacy_notice_version' => ['required', 'in:'.$notice->version],
             'privacy_accepted' => ['accepted'],
         ]);
 
-        $viewingRequest = DB::transaction(function () use ($request, $data, $onBehalf, $notice) {
-            $record = ViewingRequest::query()->create([
+        $technicalResult = $onBehalf ? TechnicalResult::from($data['technical_result']) : null;
+        if ($technicalResult?->lacksFootage()) {
+            $request->validate(['gap_priority' => ['required', Rule::in(['low', 'medium', 'high'])]]);
+            $data['gap_priority'] = $request->input('gap_priority');
+        }
+
+        $viewingRequest = DB::transaction(function () use ($request, $data, $onBehalf, $notice, $technicalResult) {
+            $payload = [
                 'user_id' => $request->user()->id,
                 'reference' => $this->nextReference(),
                 'incident_type' => $data['incident_type'],
@@ -95,23 +111,71 @@ class ViewingRequestController extends Controller
                 'status' => RequestStatus::Submitted,
                 'privacy_notice_version' => $notice->version,
                 'privacy_accepted_at' => now(),
-            ]);
+            ];
 
-            $this->audit->record(
-                $request->user(),
-                'request.submitted',
-                ['reference' => $record->reference],
-                $request,
-                $record->getMorphClass(),
-                $record->id,
-            );
+            if ($onBehalf && $technicalResult) {
+                $payload['technical_result'] = $technicalResult;
+                $payload['technical_note'] = $data['technical_note'];
+                $payload['officer_decision'] = 'approve';
+                $payload['officer_reviewed_by_id'] = $request->user()->id;
+                $payload['high_risk'] = false;
+                $payload['workflow_after_pdpa'] = null;
+            }
+
+            $record = ViewingRequest::query()->create($payload);
+
+            if ($onBehalf && $technicalResult) {
+                $record->status = $this->workflow->destinationAfterReview($record);
+                $record->save();
+
+                if ($technicalResult->lacksFootage()) {
+                    CoverageGap::query()->create([
+                        'viewing_request_id' => $record->id,
+                        'building' => $record->building,
+                        'location' => $record->location,
+                        'reason' => $technicalResult->label(),
+                        'priority' => $data['gap_priority'],
+                        'created_by' => $request->user()->id,
+                    ]);
+                }
+
+                $this->audit->record(
+                    $request->user(),
+                    'request.submitted_on_behalf',
+                    [
+                        'reference' => $record->reference,
+                        'result' => $technicalResult->value,
+                        'status' => $record->status->value,
+                    ],
+                    $request,
+                    $record->getMorphClass(),
+                    $record->id,
+                );
+            } else {
+                $this->audit->record(
+                    $request->user(),
+                    'request.submitted',
+                    ['reference' => $record->reference],
+                    $request,
+                    $record->getMorphClass(),
+                    $record->id,
+                );
+            }
 
             return $record;
         });
 
+        $statusMessage = $onBehalf
+            ? (
+                $viewingRequest->status === RequestStatus::NoFootage
+                    ? 'บันทึกคำขอแทนผู้แจ้งแล้ว เลขที่ '.$viewingRequest->reference.' (ไม่พบภาพ/ไม่มีกล้อง)'
+                    : 'บันทึกคำขอแทนผู้แจ้งแล้ว เลขที่ '.$viewingRequest->reference.' และส่งผู้อำนวยการกองพิจารณาแล้ว (ข้ามขั้นอนุมัติเจ้าหน้าที่)'
+            )
+            : 'ยื่นคำขอแล้ว เลขที่ '.$viewingRequest->reference;
+
         return redirect()
             ->route('requests.show', $viewingRequest)
-            ->with('status', 'ยื่นคำขอแล้ว เลขที่ '.$viewingRequest->reference);
+            ->with('status', $statusMessage);
     }
 
     public function index(Request $request): View
