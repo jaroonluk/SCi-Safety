@@ -185,7 +185,10 @@ class WorkflowController extends Controller
                 'reference' => $record->reference,
                 'result' => $result->value,
                 'decision' => $decision,
-                'status' => $record->status->value,
+                'from_status' => RequestStatus::Submitted->value,
+                'to_status' => $record->status->value,
+                'actor_name' => $request->user()->name,
+                'actor_email' => $request->user()->email,
             ], $request, $record->getMorphClass(), $record->id);
         });
 
@@ -244,25 +247,31 @@ class WorkflowController extends Controller
             $updates['dean_reviewed_by_id'] = $user->id;
         }
 
+        $fromStatus = $status->value;
         $record->update($updates);
         $this->audit->record($user, 'request.decided', [
             'reference' => $record->reference,
             'decision' => $data['decision'],
             'comment' => $comment,
             'role' => $user->role->value,
+            'from_status' => $fromStatus,
+            'to_status' => $next->value,
+            'actor_name' => $user->name,
+            'actor_email' => $user->email,
+            'officer_reviewed_by_id' => $record->officer_reviewed_by_id,
         ], $request, $record->getMorphClass(), $record->id);
 
         $fresh = $record->fresh();
         if ($data['decision'] === 'escalate') {
             $this->notifier->notifyDeanReview($fresh);
-        } elseif ($data['decision'] === 'approve') {
-            $this->notifier->notifyOfficersApproved($fresh);
+        } elseif (in_array($data['decision'], ['approve', 'reject'], true)) {
+            $this->notifier->notifyResponsibleOfficerDecision($fresh, $data['decision']);
         }
 
         $flash = match ($data['decision']) {
-            'approve' => 'อนุมัติคำขอแล้ว เจ้าหน้าที่สามารถนัดดูภาพได้',
-            'reject' => 'บันทึกว่าไม่อนุมัติคำขอแล้ว',
-            'escalate' => 'ส่งเรื่องให้รองคณบดีฝ่ายบริหารพิจารณาแล้ว',
+            'approve' => 'อนุมัติคำขอแล้ว และแจ้งเจ้าหน้าที่ผู้ส่งเรื่องแล้ว',
+            'reject' => 'บันทึกว่าไม่อนุมัติคำขอแล้ว และแจ้งเจ้าหน้าที่ผู้ส่งเรื่องแล้ว',
+            'escalate' => 'ส่งเรื่องให้รองคณบดีฝ่ายบริหารพิจารณาแล้ว และแจ้งทางอีเมลแล้ว',
         };
 
         return back()->with('status', $flash);
@@ -284,6 +293,10 @@ class WorkflowController extends Controller
         $this->audit->record($request->user(), 'request.more_info', [
             'reference' => $record->reference,
             'note' => $note,
+            'from_status' => RequestStatus::Submitted->value,
+            'to_status' => RequestStatus::MoreInfo->value,
+            'actor_name' => $request->user()->name,
+            'actor_email' => $request->user()->email,
         ], $request, $record->getMorphClass(), $record->id);
 
         $this->notifier->notifyRequesterMoreInfo($record->fresh(), $note);
@@ -312,6 +325,10 @@ class WorkflowController extends Controller
         $this->audit->record($request->user(), 'appointment.scheduled', [
             'reference' => $record->reference,
             'place' => $data['appointment_place'],
+            'from_status' => RequestStatus::Approved->value,
+            'to_status' => RequestStatus::Scheduled->value,
+            'actor_name' => $request->user()->name,
+            'actor_email' => $request->user()->email,
         ], $request, $record->getMorphClass(), $record->id);
 
         return back()->with('status', 'นัดหมายดูภาพแล้ว การดูภาพต้องทำต่อหน้าเจ้าหน้าที่ และห้ามคัดลอกไฟล์');
@@ -338,6 +355,10 @@ class WorkflowController extends Controller
         ]);
         $this->audit->record($request->user(), 'viewing.recorded', [
             'reference' => $record->reference,
+            'from_status' => RequestStatus::Scheduled->value,
+            'to_status' => RequestStatus::Viewed->value,
+            'actor_name' => $request->user()->name,
+            'actor_email' => $request->user()->email,
         ], $request, $record->getMorphClass(), $record->id);
 
         return back()->with('status', 'บันทึกการดูภาพภายใต้การควบคุมแล้ว');
@@ -352,7 +373,10 @@ class WorkflowController extends Controller
         $record->update(['status' => RequestStatus::Closed]);
         $this->audit->record($request->user(), 'request.closed', [
             'reference' => $record->reference,
-            'previous_status' => $previous,
+            'from_status' => $previous,
+            'to_status' => RequestStatus::Closed->value,
+            'actor_name' => $request->user()->name,
+            'actor_email' => $request->user()->email,
         ], $request, $record->getMorphClass(), $record->id);
 
         return redirect()

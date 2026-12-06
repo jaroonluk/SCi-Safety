@@ -224,7 +224,10 @@
         }
         .menu a .icon, .more summary .icon { color: white; width: 1.1rem; height: 1.1rem; }
         .menu a:hover, .more summary:hover, .more[open] summary { background: rgba(255, 255, 255, 0.16); }
-        .menu a[aria-current="page"], .more summary[aria-current="page"] {
+        .menu a[aria-current="page"],
+        .more summary[aria-current="page"],
+        .more summary[aria-current="true"],
+        .more summary.is-section-active {
             background: rgba(255, 255, 255, 0.2);
             box-shadow: inset 0 -2px 0 white;
         }

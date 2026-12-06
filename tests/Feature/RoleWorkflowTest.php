@@ -388,6 +388,16 @@ class RoleWorkflowTest extends TestCase
         ])->assertRedirect();
         $this->assertSame(RequestStatus::Approved, $approved->fresh()->status);
         $this->assertNull($approved->fresh()->director_note);
+        $this->assertSame($director->id, $approved->fresh()->director_reviewed_by_id);
+        $this->assertTrue(
+            AuditLog::query()
+                ->where('action', 'request.decided')
+                ->where('subject_id', $approved->id)
+                ->where('properties->decision', 'approve')
+                ->where('properties->from_status', RequestStatus::PendingDirector->value)
+                ->where('properties->to_status', RequestStatus::Approved->value)
+                ->exists()
+        );
 
         $this->actingAs($director)->from(route('requests.show', $rejected))->post(route('requests.decide', $rejected), [
             'decision' => 'reject',
@@ -399,6 +409,14 @@ class RoleWorkflowTest extends TestCase
         ])->assertRedirect();
         $this->assertSame(RequestStatus::Rejected, $rejected->fresh()->status);
         $this->assertSame('เอกสารไม่ครบ', $rejected->fresh()->director_note);
+        $this->assertTrue(
+            AuditLog::query()
+                ->where('action', 'request.decided')
+                ->where('subject_id', $rejected->id)
+                ->where('properties->decision', 'reject')
+                ->where('properties->to_status', RequestStatus::Rejected->value)
+                ->exists()
+        );
     }
 
     public function test_masked_export_and_immutable_audit_log(): void

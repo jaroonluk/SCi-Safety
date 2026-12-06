@@ -63,8 +63,8 @@
         <a class="btn btn-solid" href="{{ route('requests.create') }}" @if (request()->routeIs('requests.create')) aria-current="page" @endif><x-icon name="help" /> {{ $createLabel }}</a>
     @endif
     @if ($more !== [])
-        <details class="more" @if ($moreActive) open @endif>
-            <summary @if ($moreActive) aria-current="page" @endif>เพิ่มเติม</summary>
+        <details class="more">
+            <summary @if ($moreActive) aria-current="true" class="is-section-active" @endif>เพิ่มเติม</summary>
             <div class="more-panel">
                 <p class="more-kicker">เมนูเพิ่มเติม</p>
                 @foreach ($moreGroups as $group => $items)

@@ -227,7 +227,14 @@ class ViewingRequestController extends Controller
             'status' => $next,
             'resume_status' => null,
         ]);
-        $this->audit->record($request->user(), 'request.supplemented', ['reference' => $record->reference], $request, $record->getMorphClass(), $record->id);
+        $this->audit->record($request->user(), 'request.supplemented', [
+            'reference' => $record->reference,
+            'supplement_note' => $data['supplement_note'],
+            'from_status' => RequestStatus::MoreInfo->value,
+            'to_status' => $next->value,
+            'actor_name' => $request->user()->name,
+            'actor_email' => $request->user()->email,
+        ], $request, $record->getMorphClass(), $record->id);
 
         return redirect()
             ->route('requests.show', $record)

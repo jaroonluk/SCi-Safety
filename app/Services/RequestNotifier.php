@@ -145,17 +145,27 @@ class RequestNotifier
             return;
         }
 
-        $request->loadMissing('user');
+        $request->loadMissing(['user', 'directorReviewer', 'officerReviewer']);
+        $director = $request->directorReviewer;
+        $directorLabel = $director
+            ? trim($director->name.(filled($director->email) ? ' ('.$director->email.')' : ''))
+            : 'ผู้อำนวยการกองบริหารงานคณะ';
         $link = $this->link($request);
         $subject = '[SCi-Safety] ขอความอนุเคราะห์พิจารณาคำขอเลขที่ '.$request->reference;
+        $paragraphs = [
+            'ผู้อำนวยการกองบริหารงานคณะได้ส่งเรื่องมายังท่านเพื่อโปรดพิจารณา',
+            'ผู้ส่งเรื่อง: <strong>'.$this->e($directorLabel).'</strong>',
+            'เลขที่คำขอ <strong>'.$this->e($request->reference).'</strong>',
+            $this->summaryBlock($request),
+        ];
+        if (filled($request->director_note)) {
+            $paragraphs[] = 'ข้อความจากผู้อำนวยการกองบริหารงานคณะ:<br><em>'.$this->e((string) $request->director_note).'</em>';
+        }
+        $paragraphs[] = 'กรุณาพิจารณาคำขอผ่านระบบ';
+
         $body = $this->html(
             'เรียน รองคณบดีฝ่ายบริหาร',
-            [
-                'ผู้อำนวยการกองบริหารงานคณะได้ส่งเรื่องมายังท่านเพื่อโปรดพิจารณา',
-                'เลขที่คำขอ <strong>'.$this->e($request->reference).'</strong>',
-                $this->summaryBlock($request),
-                'กรุณาพิจารณาคำขอผ่านระบบ',
-            ],
+            $paragraphs,
             $link,
             'พิจารณาคำขอผ่านระบบ'
         );
@@ -163,27 +173,80 @@ class RequestNotifier
         $this->safeSend($this->emailsFor(UserRole::AssociateDean), $subject, $body);
     }
 
-    public function notifyOfficersApproved(ViewingRequest $request): void
+    /**
+     * Notify only the officer who forwarded this request to the director.
+     */
+    public function notifyResponsibleOfficerDecision(ViewingRequest $request, string $decision): void
     {
-        if ($request->status !== RequestStatus::Approved) {
+        if (! in_array($decision, ['approve', 'reject'], true)) {
             return;
         }
 
-        $request->loadMissing('user');
+        if ($decision === 'approve' && $request->status !== RequestStatus::Approved) {
+            return;
+        }
+        if ($decision === 'reject' && $request->status !== RequestStatus::Rejected) {
+            return;
+        }
+
+        $request->loadMissing(['user', 'officerReviewer', 'directorReviewer', 'deanReviewer']);
+        $to = strtolower(trim((string) ($request->officerReviewer?->email ?? '')));
+        if ($to === '') {
+            return;
+        }
+
+        $officerName = $request->officerReviewer?->name ?: 'เจ้าหน้าที่ผู้รับผิดชอบคำขอ';
+        $decider = $request->deanReviewer ?? $request->directorReviewer;
+        $deciderLabel = $decider
+            ? trim($decider->name.(filled($decider->email) ? ' ('.$decider->email.')' : ''))
+            : ($request->status === RequestStatus::Rejected && filled($request->dean_note)
+                ? 'รองคณบดีฝ่ายบริหาร'
+                : 'ผู้อำนวยการกองบริหารงานคณะ');
+        $note = filled($request->dean_note)
+            ? (string) $request->dean_note
+            : (string) ($request->director_note ?? '');
         $link = $this->link($request);
-        $subject = '[SCi-Safety] แจ้งผลการอนุมัติคำขอเลขที่ '.$request->reference;
-        $body = $this->html(
-            'เรียน เจ้าหน้าที่ผู้รับผิดชอบคำขอ',
-            [
-                'คำขออนุญาตดูภาพวงจรปิดเลขที่ <strong>'.$this->e($request->reference).'</strong> ได้รับการอนุมัติแล้ว',
+
+        if ($decision === 'approve') {
+            $subject = '[SCi-Safety] แจ้งผลการอนุมัติคำขอเลขที่ '.$request->reference;
+            $paragraphs = [
+                'คำขอเลขที่ <strong>'.$this->e($request->reference).'</strong> ที่ท่านส่งให้พิจารณา ได้รับการอนุมัติแล้ว',
+                'ผู้พิจารณา: <strong>'.$this->e($deciderLabel).'</strong>',
                 $this->summaryBlock($request),
-                'กรุณาประสานงานกับผู้ยื่นคำขอเพื่อนัดหมายดูภาพตามขั้นตอนของระบบต่อไป',
-            ],
+            ];
+            if ($note !== '') {
+                $paragraphs[] = 'ข้อความประกอบ:<br><em>'.$this->e($note).'</em>';
+            }
+            $paragraphs[] = 'กรุณาประสานงานกับผู้ยื่นคำขอเพื่อนัดหมายดูภาพตามขั้นตอนของระบบต่อไป';
+            $button = 'เปิดคำขอในระบบ';
+        } else {
+            $subject = '[SCi-Safety] แจ้งผลการไม่อนุมัติคำขอเลขที่ '.$request->reference;
+            $paragraphs = [
+                'คำขอเลขที่ <strong>'.$this->e($request->reference).'</strong> ที่ท่านส่งให้พิจารณา ไม่ได้รับการอนุมัติ',
+                'ผู้พิจารณา: <strong>'.$this->e($deciderLabel).'</strong>',
+                $this->summaryBlock($request),
+            ];
+            if ($note !== '') {
+                $paragraphs[] = 'เหตุผล:<br><em>'.$this->e($note).'</em>';
+            }
+            $paragraphs[] = 'ท่านสามารถเข้าดูรายละเอียดในระบบได้จากลิงก์ด้านล่าง';
+            $button = 'เปิดคำขอในระบบ';
+        }
+
+        $body = $this->html(
+            'เรียน คุณ'.$officerName,
+            $paragraphs,
             $link,
-            'เปิดคำขอในระบบ'
+            $button
         );
 
-        $this->safeSend($this->officerEmails(), $subject, $body);
+        $this->safeSend([$to], $subject, $body);
+    }
+
+    /** @deprecated Use notifyResponsibleOfficerDecision() */
+    public function notifyOfficersApproved(ViewingRequest $request): void
+    {
+        $this->notifyResponsibleOfficerDecision($request, 'approve');
     }
 
     /**

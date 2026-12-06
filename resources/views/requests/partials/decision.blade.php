@@ -1,8 +1,8 @@
 @php
     $escalateLabel = $allowEscalate ?? false;
     $rejectHint = $escalateLabel
-        ? 'อนุมัติหรือส่งต่อรองคณบดีฝ่ายบริหารได้เลย หากไม่อนุมัติต้องระบุเหตุผล'
-        : 'อนุมัติได้เลย หากไม่อนุมัติต้องระบุเหตุผล (จะเห็นข้อความเจ้าหน้าที่และผู้อำนวยการกองบริหารงานคณะด้านบน)';
+        ? 'อนุมัติหรือส่งรองคณบดีฝ่ายบริหารได้โดยไม่บังคับกรอกเหตุผล หากไม่อนุมัติต้องระบุเหตุผล'
+        : 'อนุมัติได้โดยไม่บังคับกรอกเหตุผล หากไม่อนุมัติต้องระบุเหตุผล';
 @endphp
 <form method="POST" action="{{ route('requests.decide', $viewingRequest) }}" class="decision-dock action-panel tone-review">
     @csrf
@@ -24,7 +24,7 @@
     <div class="sheet" hidden>
         <label class="field">
             <span data-comment-label>เหตุผล / ข้อความถึงผู้เกี่ยวข้อง (ถ้ามี)</span>
-            <textarea name="comment" placeholder="เช่น อนุมัติให้นัดดูเฉพาะช่วงเวลาที่ระบุ / ส่งต่อเพราะเป็นเรื่องเร่งด่วน / ไม่อนุมัติเพราะ…"></textarea>
+            <textarea name="comment" placeholder="ไม่บังคับกรอก ยกเว้นกรณีไม่อนุมัติ"></textarea>
         </label>
         <button class="btn btn-solid" type="submit"><x-icon name="check" /> ยืนยันคำวินิจฉัย</button>
     </div>
@@ -42,10 +42,15 @@
             form.querySelectorAll('[data-decision]').forEach((item) => item.classList.toggle('is-picked', item === button));
             const needsReason = decision === 'reject';
             comment.required = needsReason;
+            comment.placeholder = needsReason
+                ? 'ระบุเหตุผลที่ไม่อนุมัติ'
+                : 'ไม่บังคับกรอก หากต้องการระบุข้อความประกอบ';
             label.textContent = needsReason
-                ? 'เหตุผลที่ไม่อนุมัติ'
-                : 'เหตุผล / ข้อความถึงผู้เกี่ยวข้อง (ถ้ามี)';
-            comment.focus();
+                ? 'เหตุผลที่ไม่อนุมัติ (บังคับ)'
+                : 'เหตุผล / ข้อความถึงผู้เกี่ยวข้อง (ไม่บังคับ)';
+            if (needsReason) {
+                comment.focus();
+            }
         }));
     })();
 </script>

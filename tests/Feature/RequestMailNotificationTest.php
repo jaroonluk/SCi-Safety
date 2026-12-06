@@ -164,9 +164,14 @@ class RequestMailNotificationTest extends TestCase
 
     public function test_director_escalate_and_approve_redirect_with_role_wording(): void
     {
+        $responsible = User::factory()->create([
+            'role' => UserRole::CctvAdmin,
+            'name' => 'เจ้าหน้าที่ผู้ส่งเรื่อง',
+            'email' => 'officer-main@kku.ac.th',
+        ]);
         User::factory()->create([
             'role' => UserRole::CctvAdmin,
-            'email' => 'officer@kku.ac.th',
+            'email' => 'officer-other@kku.ac.th',
         ]);
         $director = User::factory()->create(['role' => UserRole::Director]);
         User::factory()->create([
@@ -178,6 +183,7 @@ class RequestMailNotificationTest extends TestCase
             'status' => RequestStatus::PendingDirector,
             'reference' => 'SCI-MAIL-ESC',
             'officer_decision' => 'approve',
+            'officer_reviewed_by_id' => $responsible->id,
         ]);
 
         $this->actingAs($director)->post(route('requests.decide', $escalated), [
@@ -192,23 +198,51 @@ class RequestMailNotificationTest extends TestCase
                 && str_contains((string) $request['message'], 'ผู้อำนวยการกองบริหารงานคณะได้ส่งเรื่อง');
         });
 
+        config(['sci.kku_mail.redirect_to' => '']);
+
         $approved = $this->request(User::factory()->create(), [
             'status' => RequestStatus::PendingDirector,
             'reference' => 'SCI-MAIL-OK',
             'officer_decision' => 'approve',
+            'officer_reviewed_by_id' => $responsible->id,
         ]);
 
         $this->actingAs($director)->post(route('requests.decide', $approved), [
             'decision' => 'approve',
         ])->assertRedirect();
 
-        Http::assertSent(function ($request) {
+        Http::assertSent(function ($request) use ($responsible) {
             return $request->url() === 'https://api.kku.ac.th/v3/email/send'
-                && $request['to'] === 'jaroonluk@kku.ac.th'
+                && $request['to'] === $responsible->email
                 && str_contains((string) $request['subject'], 'SCI-MAIL-OK')
-                && str_contains((string) $request['message'], 'เรียน เจ้าหน้าที่ผู้รับผิดชอบคำขอ')
+                && str_contains((string) $request['message'], $responsible->name)
                 && str_contains((string) $request['message'], 'ได้รับการอนุมัติแล้ว')
                 && str_contains((string) $request['message'], 'ประสานงานกับผู้ยื่นคำขอ');
+        });
+
+        Http::assertNotSent(function ($request) {
+            return $request->url() === 'https://api.kku.ac.th/v3/email/send'
+                && $request['to'] === 'officer-other@kku.ac.th';
+        });
+
+        $rejected = $this->request(User::factory()->create(), [
+            'status' => RequestStatus::PendingDirector,
+            'reference' => 'SCI-MAIL-NO',
+            'officer_decision' => 'approve',
+            'officer_reviewed_by_id' => $responsible->id,
+        ]);
+
+        $this->actingAs($director)->post(route('requests.decide', $rejected), [
+            'decision' => 'reject',
+            'comment' => 'เอกสารไม่ครบ',
+        ])->assertRedirect();
+
+        Http::assertSent(function ($request) use ($responsible) {
+            return $request->url() === 'https://api.kku.ac.th/v3/email/send'
+                && $request['to'] === $responsible->email
+                && str_contains((string) $request['subject'], 'SCI-MAIL-NO')
+                && str_contains((string) $request['message'], 'ไม่ได้รับการอนุมัติ')
+                && str_contains((string) $request['message'], 'เอกสารไม่ครบ');
         });
     }
 
