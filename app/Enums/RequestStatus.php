@@ -21,7 +21,7 @@ enum RequestStatus: string
         return match ($this) {
             self::Submitted => 'รอเจ้าหน้าที่ตรวจสอบ',
             self::MoreInfo => 'ขอข้อมูลเพิ่ม',
-            self::PendingDirector => 'รอผู้อำนวยการกองพิจารณา',
+            self::PendingDirector => 'รอผู้อำนวยการกองบริหารงานคณะพิจารณา',
             self::PendingDean => 'รอรองคณบดีฝ่ายบริหารพิจารณา',
             self::PendingPdpa => 'รอความเห็นด้านข้อมูลส่วนบุคคล',
             self::Approved => 'อนุมัติให้นัดดูภาพแล้ว',
@@ -84,8 +84,8 @@ enum RequestStatus: string
         return match ($this) {
             self::Submitted => 'เจ้าหน้าที่กำลังตรวจคำขอ',
             self::MoreInfo => 'กรุณาตอบข้อมูลเพิ่ม',
-            self::PendingDirector => 'รอผู้อำนวยการกองพิจารณา',
-            self::PendingDean => 'รอรองคณบดีฝ่ายบริหาร',
+            self::PendingDirector => 'รอผู้อำนวยการกองบริหารงานคณะพิจารณา',
+            self::PendingDean => 'รอรองคณบดีฝ่ายบริหารพิจารณา',
             self::PendingPdpa => 'รอความเห็นด้านข้อมูลส่วนบุคคล',
             self::Approved => 'รอเจ้าหน้าที่เปิดนัดดูภาพ',
             self::Scheduled => 'มีนัดดูภาพแล้ว',

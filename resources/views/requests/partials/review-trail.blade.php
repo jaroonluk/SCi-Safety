@@ -82,7 +82,7 @@
                 <div class="review-card-head">
                     <span class="review-card-ico"><x-icon name="scale" /></span>
                     <div>
-                        <h3>ผลการพิจารณา · ผู้อำนวยการกอง</h3>
+                        <h3>ผลการพิจารณา · ผู้อำนวยการกองบริหารงานคณะ</h3>
                         @if ($viewingRequest->directorReviewer)
                             <p class="review-who">
                                 <x-icon name="person" />

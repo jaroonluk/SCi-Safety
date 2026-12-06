@@ -9,7 +9,7 @@
             ['key' => 'new', 'label' => 'เพิ่งยื่น', 'icon' => 'spark', 'tone' => 'amber'],
             ['key' => 'mine', 'label' => 'คิวของฉัน', 'icon' => 'camera', 'tone' => 'orange'],
             ['key' => 'director', 'label' => 'ค้างผอ.', 'icon' => 'scale', 'tone' => 'indigo'],
-            ['key' => 'dean', 'label' => 'ค้างรองคณบดี', 'icon' => 'users', 'tone' => 'violet'],
+            ['key' => 'dean', 'label' => 'ค้างรองคณบดีฝ่ายบริหาร', 'icon' => 'users', 'tone' => 'violet'],
             ['key' => 'urgent', 'label' => 'เร่งด่วน', 'icon' => 'alert', 'tone' => 'rose'],
             ['key' => 'close', 'label' => 'รอปิด', 'icon' => 'flag', 'tone' => 'cyan'],
             ['key' => 'closed', 'label' => 'ปิดแล้ว', 'icon' => 'check', 'tone' => 'slate'],
@@ -19,7 +19,7 @@
             return match ($item->status) {
                 \App\Enums\RequestStatus::Submitted => 'ค้างที่เจ้าหน้าที่ · เพิ่งยื่นใหม่',
                 \App\Enums\RequestStatus::MoreInfo => 'ค้างที่ผู้ยื่น · รอข้อมูลเพิ่ม',
-                \App\Enums\RequestStatus::PendingDirector => 'ค้างที่ผู้อำนวยการกอง',
+                \App\Enums\RequestStatus::PendingDirector => 'ค้างที่ผู้อำนวยการกองบริหารงานคณะ',
                 \App\Enums\RequestStatus::PendingDean => 'ค้างที่รองคณบดีฝ่ายบริหาร',
                 \App\Enums\RequestStatus::Approved => 'ค้างที่เจ้าหน้าที่ · รอนัดหมาย',
                 \App\Enums\RequestStatus::Scheduled => $item->appointment_confirmed_at
@@ -35,8 +35,8 @@
             return match ($item->status) {
                 \App\Enums\RequestStatus::Submitted => 'ตรวจและเห็นชอบ/ไม่เห็นชอบ',
                 \App\Enums\RequestStatus::MoreInfo => 'รอผู้ยื่นส่งข้อมูล',
-                \App\Enums\RequestStatus::PendingDirector => 'ติดตามผลผู้อำนวยการกอง',
-                \App\Enums\RequestStatus::PendingDean => 'ติดตามผลรองคณบดี',
+                \App\Enums\RequestStatus::PendingDirector => 'ติดตามผลผู้อำนวยการกองบริหารงานคณะ',
+                \App\Enums\RequestStatus::PendingDean => 'ติดตามผลรองคณบดีฝ่ายบริหาร',
                 \App\Enums\RequestStatus::Approved => 'เปิดฟอร์มนัดหมาย',
                 \App\Enums\RequestStatus::Scheduled => $item->appointment_confirmed_at ? 'บันทึกหลังดูภาพ' : 'รอผู้ยื่นยืนยันนัด',
                 \App\Enums\RequestStatus::Viewed, \App\Enums\RequestStatus::Rejected, \App\Enums\RequestStatus::NoFootage => 'ปิดคำขอ',

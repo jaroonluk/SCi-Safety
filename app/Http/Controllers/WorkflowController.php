@@ -199,7 +199,7 @@ class WorkflowController extends Controller
 
         $message = $data['decision'] === 'reject'
             ? 'บันทึกว่าไม่เห็นชอบคำขอแล้ว'
-            : 'บันทึกผลตรวจและส่งเรื่องให้ผู้อำนวยการกองพิจารณาแล้ว';
+            : 'บันทึกผลตรวจและส่งเรื่องให้ผู้อำนวยการกองบริหารงานคณะพิจารณาแล้ว';
 
         return back()->with('status', $message);
     }

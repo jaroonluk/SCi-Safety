@@ -43,6 +43,11 @@ return [
         'from' => (string) env('KKU_MAIL_FROM', 'noreply@kku.ac.th'),
         'from_name' => (string) env('KKU_MAIL_FROM_NAME', 'SCi-Safety · คณะวิทยาศาสตร์'),
         'token_cache_seconds' => (int) env('KKU_MAIL_TOKEN_CACHE_SECONDS', 3000),
+        /*
+        | When set (e.g. during system testing), every workflow notice is delivered
+        | to this address only. Message body still addresses the intended role.
+        */
+        'redirect_to' => strtolower(trim((string) env('KKU_MAIL_REDIRECT_TO', ''))),
     ],
 
     /*

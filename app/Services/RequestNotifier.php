@@ -23,16 +23,17 @@ class RequestNotifier
 
         $request->loadMissing('user');
         $link = $this->link($request);
-        $subject = '[SCi-Safety] คำขอใหม่ '.$request->reference.' รอตรวจสอบ';
+        $subject = '[SCi-Safety] แจ้งคำขอใหม่เลขที่ '.$request->reference.' — รอตรวจสอบ';
         $body = $this->html(
             'เรียน เจ้าหน้าที่ผู้รับผิดชอบคำขอ',
             [
-                'มีผู้ยื่นคำขอดูภาพ CCTV เลขที่ <strong>'.$this->e($request->reference).'</strong>',
-                $this->summaryLines($request),
-                'กรุณาเข้าสู่ระบบเพื่อตรวจสอบรายละเอียดและพิจารณาคำขอ',
+                'ขอแจ้งว่ามีผู้ยื่นคำขออนุญาตดูภาพจากระบบวงจรปิด (CCTV) เข้าสู่ระบบแล้ว',
+                'เลขที่คำขอ <strong>'.$this->e($request->reference).'</strong>',
+                $this->summaryBlock($request),
+                'กรุณาตรวจสอบรายละเอียดและพิจารณาคำขอผ่านระบบ',
             ],
             $link,
-            'เปิดคำขอในระบบ'
+            'ตรวจสอบและพิจารณาคำขอ'
         );
 
         $this->safeSend($this->officerEmails(), $subject, $body);
@@ -46,17 +47,17 @@ class RequestNotifier
 
         $request->loadMissing('user');
         $link = $this->link($request);
-        $subject = '[SCi-Safety] รอพิจารณา '.$request->reference;
+        $subject = '[SCi-Safety] ขอความอนุเคราะห์พิจารณาคำขอเลขที่ '.$request->reference;
         $body = $this->html(
             'เรียน ผู้อำนวยการกองบริหารงานคณะ',
             [
-                'เจ้าหน้าที่ผู้รับผิดชอบคำขอผ่านเรื่องแล้ว',
+                'เจ้าหน้าที่ผู้รับผิดชอบคำขอได้ตรวจสอบและผ่านเรื่องมายังท่านแล้ว',
                 'เลขที่คำขอ <strong>'.$this->e($request->reference).'</strong>',
-                $this->summaryLines($request),
-                'กรุณาเข้าสู่ระบบเพื่อพิจารณาคำขอ',
+                $this->summaryBlock($request),
+                'กรุณาพิจารณาคำขอผ่านระบบ',
             ],
             $link,
-            'พิจารณาคำขอ'
+            'พิจารณาคำขอผ่านระบบ'
         );
 
         $this->safeSend($this->emailsFor(UserRole::Director), $subject, $body);
@@ -70,17 +71,17 @@ class RequestNotifier
 
         $request->loadMissing('user');
         $link = $this->link($request);
-        $subject = '[SCi-Safety] รอพิจารณา '.$request->reference;
+        $subject = '[SCi-Safety] ขอความอนุเคราะห์พิจารณาคำขอเลขที่ '.$request->reference;
         $body = $this->html(
             'เรียน รองคณบดีฝ่ายบริหาร',
             [
-                'ผู้อำนวยการกองบริหารงานคณะส่งเรื่องให้พิจารณา',
+                'ผู้อำนวยการกองบริหารงานคณะได้ส่งเรื่องมายังท่านเพื่อโปรดพิจารณา',
                 'เลขที่คำขอ <strong>'.$this->e($request->reference).'</strong>',
-                $this->summaryLines($request),
-                'กรุณาเข้าสู่ระบบเพื่อพิจารณาคำขอ',
+                $this->summaryBlock($request),
+                'กรุณาพิจารณาคำขอผ่านระบบ',
             ],
             $link,
-            'พิจารณาคำขอ'
+            'พิจารณาคำขอผ่านระบบ'
         );
 
         $this->safeSend($this->emailsFor(UserRole::AssociateDean), $subject, $body);
@@ -94,13 +95,13 @@ class RequestNotifier
 
         $request->loadMissing('user');
         $link = $this->link($request);
-        $subject = '[SCi-Safety] อนุมัติแล้ว '.$request->reference.' — ประสานผู้ยื่นคำขอ';
+        $subject = '[SCi-Safety] แจ้งผลการอนุมัติคำขอเลขที่ '.$request->reference;
         $body = $this->html(
             'เรียน เจ้าหน้าที่ผู้รับผิดชอบคำขอ',
             [
-                'คำขอเลขที่ <strong>'.$this->e($request->reference).'</strong> ได้รับการอนุมัติแล้ว',
-                $this->summaryLines($request),
-                'กรุณาประสานงานกับผู้ยื่นคำขอเพื่อนัดดูภาพต่อไป',
+                'คำขออนุญาตดูภาพวงจรปิดเลขที่ <strong>'.$this->e($request->reference).'</strong> ได้รับการอนุมัติแล้ว',
+                $this->summaryBlock($request),
+                'กรุณาประสานงานกับผู้ยื่นคำขอเพื่อนัดหมายดูภาพตามขั้นตอนของระบบต่อไป',
             ],
             $link,
             'เปิดคำขอในระบบ'
@@ -150,24 +151,33 @@ class RequestNotifier
         return route('requests.show', $request, absolute: true);
     }
 
-    private function summaryLines(ViewingRequest $request): string
+    private function summaryBlock(ViewingRequest $request): string
     {
         $requester = $request->user?->name ?: 'ผู้ยื่นคำขอ';
         $building = trim((string) $request->building);
         $location = trim((string) $request->location);
         $place = trim($building.($location !== '' ? ' · '.$location : ''));
 
-        $lines = [
-            'ผู้ยื่น: '.$this->e($requester),
+        $rows = [
+            ['ผู้ยื่นคำขอ', $requester],
         ];
         if ($place !== '') {
-            $lines[] = 'สถานที่: '.$this->e($place);
+            $rows[] = ['สถานที่', $place];
         }
         if (filled($request->purpose)) {
-            $lines[] = 'วัตถุประสงค์: '.$this->e((string) $request->purpose);
+            $rows[] = ['วัตถุประสงค์', (string) $request->purpose];
         }
 
-        return implode('<br>', $lines);
+        $html = '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin:4px 0 8px;">'
+            .'<table style="width:100%;border-collapse:collapse;font-size:14px;">';
+        foreach ($rows as [$label, $value]) {
+            $html .= '<tr>'
+                .'<td style="padding:4px 8px 4px 0;color:#64748b;vertical-align:top;white-space:nowrap;">'.$this->e($label).'</td>'
+                .'<td style="padding:4px 0;color:#0f172a;">'.$this->e($value).'</td>'
+                .'</tr>';
+        }
+
+        return $html.'</table></div>';
     }
 
     /**
@@ -180,16 +190,24 @@ class RequestNotifier
             $paragraphs
         );
 
-        return '<html><body style="font-family:Tahoma,Arial,sans-serif;font-size:15px;line-height:1.5;color:#1f2937;">'
+        $testNote = '';
+        if ($this->redirectTo() !== null) {
+            $testNote = '<p style="margin:0 0 14px;padding:8px 10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;color:#9a3412;font-size:13px;">'
+                .'อีเมลทดสอบระบบ · เนื้อหาจัดทำสำหรับผู้รับตามสถานะด้านบน'
+                .'</p>';
+        }
+
+        return '<html><body style="font-family:Tahoma,Arial,sans-serif;font-size:15px;line-height:1.6;color:#1f2937;">'
+            .$testNote
             .'<p style="margin:0 0 12px;"><strong>'.$this->e($greeting).'</strong></p>'
             .implode('', $parts)
             .'<p style="margin:20px 0;">'
-            .'<a href="'.$this->e($link).'" style="background:#0f766e;color:#fff;padding:10px 18px;text-decoration:none;border-radius:6px;display:inline-block;">'
+            .'<a href="'.$this->e($link).'" style="background:#0f766e;color:#fff;padding:11px 20px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:600;">'
             .$this->e($buttonLabel)
             .'</a></p>'
-            .'<p style="margin:16px 0 0;color:#6b7280;font-size:13px;">หรือเปิดลิงก์: '
+            .'<p style="margin:16px 0 0;color:#6b7280;font-size:13px;">หากปุ่มด้านบนใช้งานไม่ได้ กรุณาเปิดลิงก์นี้:<br>'
             .'<a href="'.$this->e($link).'">'.$this->e($link).'</a></p>'
-            .'<p style="margin:20px 0 0;color:#6b7280;font-size:13px;">ระบบขออนุญาตดูภาพวงจรปิด · คณะวิทยาศาสตร์ มข.</p>'
+            .'<p style="margin:24px 0 0;color:#6b7280;font-size:13px;">ขอแสดงความนับถือ<br>ระบบขออนุญาตดูภาพวงจรปิด (SCi-Safety)<br>คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น</p>'
             .'</body></html>';
     }
 
@@ -198,7 +216,10 @@ class RequestNotifier
      */
     private function safeSend(array $recipients, string $subject, string $body): void
     {
-        if ($recipients === []) {
+        $redirect = $this->redirectTo();
+        if ($redirect !== null) {
+            $recipients = [$redirect];
+        } elseif ($recipients === []) {
             return;
         }
 
@@ -207,6 +228,16 @@ class RequestNotifier
         } catch (Throwable) {
             // Logging happens inside KkuMail; never block the workflow.
         }
+    }
+
+    private function redirectTo(): ?string
+    {
+        $email = strtolower(trim((string) config('sci.kku_mail.redirect_to', '')));
+        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return null;
+        }
+
+        return $email;
     }
 
     private function e(string $value): string

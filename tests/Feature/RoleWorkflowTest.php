@@ -79,7 +79,7 @@ class RoleWorkflowTest extends TestCase
         $this->actingAs($owner)
             ->get(route('requests.show', $general))
             ->assertOk()
-            ->assertSee('รอผู้อำนวยการกองพิจารณา')
+            ->assertSee('รอผู้อำนวยการกองบริหารงานคณะพิจารณา')
             ->assertSee('พบภาพในช่วงเวลาที่แจ้ง')
             ->assertSee('ผลการพิจารณา · เจ้าหน้าที่ผู้รับผิดชอบคำขอ')
             ->assertSee($admin->email);
@@ -122,7 +122,7 @@ class RoleWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('พบภาพในห้องสอบ')
             ->assertSee('เป็นเรื่องสอบ ส่งรองคณบดีพิจารณา')
-            ->assertSee('ผลการพิจารณา · ผู้อำนวยการกอง');
+            ->assertSee('ผลการพิจารณา · ผู้อำนวยการกองบริหารงานคณะ');
 
         $this->actingAs($dean)->post(route('requests.decide', $exam), [
             'decision' => 'approve',
@@ -177,7 +177,7 @@ class RoleWorkflowTest extends TestCase
             ->get(route('requests.show', $record))
             ->assertOk()
             ->assertSee('ยังไม่มีหนังสือจากหน่วยงานภายนอก')
-            ->assertSee('ผลการพิจารณา · ผู้อำนวยการกอง');
+            ->assertSee('ผลการพิจารณา · ผู้อำนวยการกองบริหารงานคณะ');
     }
 
     public function test_missing_footage_becomes_a_coverage_gap_and_supervised_viewing_is_logged(): void
@@ -273,7 +273,7 @@ class RoleWorkflowTest extends TestCase
             ->get(route('queue', ['filter' => 'director']))
             ->assertOk()
             ->assertSee('SCI-WAIT-DIR-0001')
-            ->assertSee('ค้างที่ผู้อำนวยการกอง');
+            ->assertSee('ค้างที่ผู้อำนวยการกองบริหารงานคณะ');
 
         $this->actingAs($admin)
             ->get(route('queue', ['filter' => 'new']))

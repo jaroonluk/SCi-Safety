@@ -177,7 +177,7 @@ class ViewingRequestController extends Controller
             ? (
                 $viewingRequest->status === RequestStatus::NoFootage
                     ? 'บันทึกคำขอแทนผู้แจ้งแล้ว เลขที่ '.$viewingRequest->reference.' (ไม่พบภาพ/ไม่มีกล้อง)'
-                    : 'บันทึกคำขอแทนผู้แจ้งแล้ว เลขที่ '.$viewingRequest->reference.' และส่งผู้อำนวยการกองพิจารณาแล้ว (ข้ามขั้นอนุมัติเจ้าหน้าที่)'
+                    : 'บันทึกคำขอแทนผู้แจ้งแล้ว เลขที่ '.$viewingRequest->reference.' และส่งผู้อำนวยการกองบริหารงานคณะพิจารณาแล้ว (ข้ามขั้นอนุมัติเจ้าหน้าที่)'
             )
             : 'ยื่นคำขอแล้ว เลขที่ '.$viewingRequest->reference;
 

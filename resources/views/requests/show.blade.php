@@ -229,7 +229,7 @@
                     <span class="action-panel-icon"><x-icon name="camera" /></span>
                     <div>
                         <h2>ตรวจสอบคำขอและแจ้งผู้บริหาร</h2>
-                        <p>บันทึกว่ามีภาพหรือไม่ จากนั้นเห็นชอบหรือไม่เห็นชอบคำขอ หากเห็นชอบ ระบบจะส่งให้ผู้อำนวยการกองพิจารณา</p>
+                        <p>บันทึกว่ามีภาพหรือไม่ จากนั้นเห็นชอบหรือไม่เห็นชอบคำขอ หากเห็นชอบ ระบบจะส่งให้ผู้อำนวยการกองบริหารงานคณะพิจารณา</p>
                     </div>
                 </div>
                 <label class="field">ผลตรวจกล้อง
@@ -294,7 +294,7 @@
                                 rejectSheet.hidden = true;
                                 rejectReason.required = false;
                                 rejectReason.value = '';
-                                submit.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.2l2.4 2.4L16.2 9"/></svg> ยืนยันเห็นชอบและส่งผู้อำนวยการกอง';
+                                submit.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.2l2.4 2.4L16.2 9"/></svg> ยืนยันเห็นชอบและส่งผู้อำนวยการกองบริหารงานคณะ';
                                 submit.className = 'btn btn-success';
                             }
                         });

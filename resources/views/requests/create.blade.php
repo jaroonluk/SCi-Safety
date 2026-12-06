@@ -42,7 +42,7 @@
                 <h1>{{ $onBehalf ? 'บันทึกคำขอ / แจ้งเรื่องดูภาพ' : 'แจ้งเรื่องที่ต้องการดูภาพ' }}</h1>
                 <p class="lead">
                     @if ($onBehalf)
-                        หากผู้แจ้งกรอกเองไม่ได้ ให้ติ๊ก “บันทึกแทนผู้แจ้ง” ในขั้นที่ 2 ระบบจะส่งผู้อำนวยการกองทันที โดยไม่ต้องอนุมัติซ้ำในฐานะเจ้าหน้าที่
+                        หากผู้แจ้งกรอกเองไม่ได้ ให้ติ๊ก “บันทึกแทนผู้แจ้ง” ในขั้นที่ 2 ระบบจะส่งผู้อำนวยการกองบริหารงานคณะทันที โดยไม่ต้องอนุมัติซ้ำในฐานะเจ้าหน้าที่
                     @else
                         แบ่งเป็น 3 ขั้นสั้น ๆ ท่านพักระหว่างขั้นได้ ระบบยังไม่ส่งจนกว่าจะถึงขั้นสุดท้าย
                     @endif
@@ -299,7 +299,7 @@
             @if ($onBehalf)
                 <div class="form-block tone-indigo" id="on-behalf-block">
                     <h3 class="form-block-title"><x-icon name="users" /> บันทึกแทนผู้แจ้ง (เจ้าหน้าที่)</h3>
-                    <p class="on-behalf-hint">ใช้เมื่อผู้ต้องการขอดูภาพกรอกฟอร์มเองไม่ได้ เมื่อบันทึกแล้วระบบถือว่าเจ้าหน้าที่เห็นชอบแล้ว และส่งผู้อำนวยการกองพิจารณาทันที</p>
+                    <p class="on-behalf-hint">ใช้เมื่อผู้ต้องการขอดูภาพกรอกฟอร์มเองไม่ได้ เมื่อบันทึกแล้วระบบถือว่าเจ้าหน้าที่เห็นชอบแล้ว และส่งผู้อำนวยการกองบริหารงานคณะพิจารณาทันที</p>
                     <label class="check">
                         <input type="checkbox" name="on_behalf" id="on-behalf-toggle" value="1" @checked($onBehalfChecked)>
                         <span>บันทึกคำขอแทนผู้แจ้ง และข้ามขั้นอนุมัติของเจ้าหน้าที่</span>
@@ -999,7 +999,7 @@
                 });
                 if (submitBtn) {
                     submitBtn.innerHTML = on
-                        ? '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.2l2.4 2.4L16.2 9"/></svg> บันทึกและส่งผู้อำนวยการกอง'
+                        ? '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.2l2.4 2.4L16.2 9"/></svg> บันทึกและส่งผู้อำนวยการกองบริหารงานคณะ'
                         : '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.2l2.4 2.4L16.2 9"/></svg> ส่งคำขอ';
                 }
                 syncGap();

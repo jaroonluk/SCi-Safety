@@ -162,7 +162,7 @@ class ViewingRequest extends Model
             ],
             [
                 'label' => 'ผู้บริหารพิจารณา',
-                'hint' => 'ผู้อำนวยการกอง หรือรองคณบดี',
+                'hint' => 'ผู้อำนวยการกองบริหารงานคณะ หรือรองคณบดีฝ่ายบริหาร',
                 'icon' => 'scale',
             ],
             [
@@ -199,7 +199,7 @@ class ViewingRequest extends Model
         if ($this->status === RequestStatus::PendingDean) {
             $definitions[2]['hint'] = 'อยู่ที่รองคณบดีฝ่ายบริหารพิจารณา';
         } elseif ($this->status === RequestStatus::PendingDirector) {
-            $definitions[2]['hint'] = 'อยู่ที่ผู้อำนวยการกองพิจารณา';
+            $definitions[2]['hint'] = 'อยู่ที่ผู้อำนวยการกองบริหารงานคณะพิจารณา';
         } elseif ($this->status === RequestStatus::MoreInfo) {
             $definitions[1]['hint'] = 'เจ้าหน้าที่ขอข้อมูลเพิ่มจากท่าน';
         } elseif ($this->status === RequestStatus::Approved) {
@@ -238,7 +238,7 @@ class ViewingRequest extends Model
         $next = match ($this->status) {
             RequestStatus::Submitted => 'ขั้นตอนที่ 2 จาก 5 · เจ้าหน้าที่กำลังตรวจสอบคำขอและกล้อง',
             RequestStatus::MoreInfo => 'ขั้นตอนที่ 2 จาก 5 · กรุณาส่งข้อมูลเพิ่มด้านล่างเพื่อให้เจ้าหน้าที่ตรวจต่อ',
-            RequestStatus::PendingDirector => 'ขั้นตอนที่ 3 จาก 5 · อยู่ที่ผู้อำนวยการกองพิจารณา',
+            RequestStatus::PendingDirector => 'ขั้นตอนที่ 3 จาก 5 · อยู่ที่ผู้อำนวยการกองบริหารงานคณะพิจารณา',
             RequestStatus::PendingDean => 'ขั้นตอนที่ 3 จาก 5 · อยู่ที่รองคณบดีฝ่ายบริหารพิจารณา',
             RequestStatus::Approved => 'ขั้นตอนที่ 4 จาก 5 · อนุมัติแล้ว รอเจ้าหน้าที่กำหนดวันนัดดูภาพ',
             RequestStatus::Scheduled => $this->appointment_confirmed_at
