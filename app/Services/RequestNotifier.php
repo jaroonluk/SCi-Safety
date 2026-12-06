@@ -196,14 +196,14 @@ class RequestNotifier
         }
 
         $officerName = $request->officerReviewer?->name ?: 'เจ้าหน้าที่ผู้รับผิดชอบคำขอ';
-        $decider = $request->deanReviewer ?? $request->directorReviewer;
+        $fromDean = $request->dean_reviewed_by_id !== null;
+        $decider = $fromDean ? $request->deanReviewer : $request->directorReviewer;
+        $roleLabel = $fromDean ? 'รองคณบดีฝ่ายบริหาร' : 'ผู้อำนวยการกองบริหารงานคณะ';
         $deciderLabel = $decider
-            ? trim($decider->name.(filled($decider->email) ? ' ('.$decider->email.')' : ''))
-            : ($request->status === RequestStatus::Rejected && filled($request->dean_note)
-                ? 'รองคณบดีฝ่ายบริหาร'
-                : 'ผู้อำนวยการกองบริหารงานคณะ');
-        $note = filled($request->dean_note)
-            ? (string) $request->dean_note
+            ? trim($roleLabel.' · '.$decider->name.(filled($decider->email) ? ' ('.$decider->email.')' : ''))
+            : $roleLabel;
+        $note = $fromDean
+            ? (string) ($request->dean_note ?? '')
             : (string) ($request->director_note ?? '');
         $link = $this->link($request);
 

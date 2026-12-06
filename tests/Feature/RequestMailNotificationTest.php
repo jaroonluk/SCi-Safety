@@ -246,6 +246,79 @@ class RequestMailNotificationTest extends TestCase
         });
     }
 
+    public function test_associate_dean_decision_emails_only_responsible_officer(): void
+    {
+        config(['sci.kku_mail.redirect_to' => '']);
+
+        $responsible = User::factory()->create([
+            'role' => UserRole::CctvAdmin,
+            'name' => 'เจ้าหน้าที่ส่งเรื่อง',
+            'email' => 'dean-officer@kku.ac.th',
+        ]);
+        User::factory()->create([
+            'role' => UserRole::CctvAdmin,
+            'email' => 'other-officer@kku.ac.th',
+        ]);
+        $dean = User::factory()->create([
+            'role' => UserRole::AssociateDean,
+            'name' => 'รองคณบดีทดสอบ',
+            'email' => 'dean-actor@kku.ac.th',
+        ]);
+
+        $approved = $this->request(User::factory()->create(), [
+            'status' => RequestStatus::PendingDean,
+            'reference' => 'SCI-DEAN-OK',
+            'officer_decision' => 'approve',
+            'officer_reviewed_by_id' => $responsible->id,
+        ]);
+
+        $this->actingAs($dean)->post(route('requests.decide', $approved), [
+            'decision' => 'approve',
+        ])->assertRedirect();
+
+        $this->assertSame(RequestStatus::Approved, $approved->fresh()->status);
+        $this->assertSame($dean->id, $approved->fresh()->dean_reviewed_by_id);
+
+        Http::assertSent(function ($request) use ($responsible) {
+            return $request->url() === 'https://api.kku.ac.th/v3/email/send'
+                && $request['to'] === $responsible->email
+                && str_contains((string) $request['subject'], 'SCI-DEAN-OK')
+                && str_contains((string) $request['message'], $responsible->name)
+                && str_contains((string) $request['message'], 'รองคณบดีฝ่ายบริหาร')
+                && str_contains((string) $request['message'], 'ได้รับการอนุมัติแล้ว');
+        });
+        Http::assertNotSent(function ($request) {
+            return $request->url() === 'https://api.kku.ac.th/v3/email/send'
+                && $request['to'] === 'other-officer@kku.ac.th';
+        });
+
+        $rejected = $this->request(User::factory()->create(), [
+            'status' => RequestStatus::PendingDean,
+            'reference' => 'SCI-DEAN-NO',
+            'officer_decision' => 'approve',
+            'officer_reviewed_by_id' => $responsible->id,
+        ]);
+
+        $this->actingAs($dean)->post(route('requests.decide', $rejected), [
+            'decision' => 'reject',
+            'comment' => 'ยังไม่เข้าเงื่อนไข',
+        ])->assertRedirect();
+
+        Http::assertSent(function ($request) use ($responsible) {
+            return $request->url() === 'https://api.kku.ac.th/v3/email/send'
+                && $request['to'] === $responsible->email
+                && str_contains((string) $request['subject'], 'SCI-DEAN-NO')
+                && str_contains((string) $request['message'], 'ไม่ได้รับการอนุมัติ')
+                && str_contains((string) $request['message'], 'ยังไม่เข้าเงื่อนไข')
+                && str_contains((string) $request['message'], 'รองคณบดีฝ่ายบริหาร');
+        });
+        Http::assertNotSent(function ($request) {
+            return $request->url() === 'https://api.kku.ac.th/v3/email/send'
+                && ($request['to'] ?? '') === 'other-officer@kku.ac.th'
+                && str_contains((string) ($request['subject'] ?? ''), 'SCI-DEAN-NO');
+        });
+    }
+
     /**
      * @param  array<string, mixed>  $extra
      * @return array<string, mixed>
