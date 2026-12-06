@@ -11,6 +11,7 @@ use App\Services\SciApiHub;
 use App\Support\AllowedEmail;
 use App\Support\Impersonation;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -52,6 +53,34 @@ class UserRoleController extends Controller
             'apiResults' => $apiResults,
             'apiError' => $apiError,
         ]);
+    }
+
+    public function searchApiHub(Request $request): JsonResponse
+    {
+        abort_unless($this->apiHub->configured(), 503, 'ยังไม่ได้ตั้งค่า ApiHub');
+
+        $query = trim((string) $request->query('q', ''));
+        if (mb_strlen($query) < 2) {
+            return response()->json(['data' => []]);
+        }
+
+        try {
+            $results = $this->apiHub->search($query)->map(fn (array $person) => [
+                'userid' => (string) $person['userid'],
+                'email' => $person['email'],
+                'name' => $person['name'],
+                'department' => $person['department'],
+                'position' => $person['position'],
+                'label' => trim($person['name'].' · '.$person['email']),
+            ])->values();
+        } catch (Throwable $e) {
+            return response()->json([
+                'message' => 'ค้นหาจาก ApiHub ไม่สำเร็จ: '.$e->getMessage(),
+                'data' => [],
+            ], 502);
+        }
+
+        return response()->json(['data' => $results]);
     }
 
     public function update(Request $request, User $user): RedirectResponse

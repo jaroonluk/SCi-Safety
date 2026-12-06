@@ -58,10 +58,17 @@ class ApiHubRoleAssignmentTest extends TestCase
         ]);
 
         $this->actingAs($super)
-            ->get(route('admin.users', ['q' => 'officer@kku.ac.th']))
+            ->get(route('admin.users.apihub', ['q' => 'officer@kku.ac.th']))
             ->assertOk()
-            ->assertSee('นายสมชาย ใจดี')
-            ->assertSee('officer@kku.ac.th')
+            ->assertJsonFragment([
+                'email' => 'officer@kku.ac.th',
+                'name' => 'นายสมชาย ใจดี',
+            ]);
+
+        $this->actingAs($super)
+            ->get(route('admin.users'))
+            ->assertOk()
+            ->assertSee('พิมพ์แล้วระบบจะค้นหาให้อัตโนมัติ')
             ->assertSee('เจ้าหน้าที่ผู้รับผิดชอบคำขอ');
 
         $this->actingAs($super)

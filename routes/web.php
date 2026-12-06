@@ -63,6 +63,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('role:super_admin')->group(function () {
         Route::get('/admin/users', [UserRoleController::class, 'index'])->name('admin.users');
+        Route::get('/admin/users/apihub-search', [UserRoleController::class, 'searchApiHub'])->name('admin.users.apihub');
         Route::post('/admin/users/assign-apihub', [UserRoleController::class, 'assignFromApiHub'])->name('admin.users.assign');
         Route::post('/admin/users/{user}/role', [UserRoleController::class, 'update'])->name('admin.users.role');
         Route::post('/admin/covers', [UserRoleController::class, 'cover'])->name('admin.covers.store');

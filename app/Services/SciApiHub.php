@@ -94,11 +94,14 @@ class SciApiHub
                     $row['department'],
                     $row['position'],
                     (string) $row['userid'],
+                    (string) ($row['raw']['fname'] ?? ''),
+                    (string) ($row['raw']['lname'] ?? ''),
+                    (string) ($row['raw']['username'] ?? ''),
                 ]));
 
                 return str_contains($haystack, $q);
             })
-            ->take(30)
+            ->take(20)
             ->values();
     }
 
