@@ -193,12 +193,15 @@ class WorkflowController extends Controller
             ], $request, $record->getMorphClass(), $record->id);
         });
 
-        if ($data['decision'] === 'approve' && $record->fresh()->status === RequestStatus::PendingDirector) {
-            $this->notifier->notifyDirectorReview($record->fresh());
+        $fresh = $record->fresh();
+        if ($data['decision'] === 'approve' && $fresh->status === RequestStatus::PendingDirector) {
+            $this->notifier->notifyDirectorReview($fresh);
+        } elseif ($data['decision'] === 'reject' && $fresh->status === RequestStatus::Rejected) {
+            $this->notifier->notifyRequesterRejected($fresh);
         }
 
         $message = $data['decision'] === 'reject'
-            ? 'บันทึกว่าไม่เห็นชอบคำขอแล้ว'
+            ? 'บันทึกว่าไม่เห็นชอบคำขอแล้ว และแจ้งผู้ยื่นคำขอทางอีเมลแล้ว'
             : 'บันทึกผลตรวจและส่งเรื่องให้ผู้อำนวยการกองบริหารงานคณะพิจารณาแล้ว';
 
         return back()->with('status', $message);

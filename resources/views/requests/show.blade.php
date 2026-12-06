@@ -224,12 +224,11 @@
         @if ($isOfficer && $viewingRequest->status === \App\Enums\RequestStatus::Submitted)
             <form id="camera" method="POST" action="{{ route('requests.technical', $viewingRequest) }}" class="decision-dock action-panel tone-check">
                 @csrf
-                <input type="hidden" name="decision" id="officer-decision" value="">
                 <div class="action-panel-head">
                     <span class="action-panel-icon"><x-icon name="camera" /></span>
                     <div>
                         <h2>ตรวจสอบคำขอและแจ้งผู้บริหาร</h2>
-                        <p>บันทึกว่ามีภาพหรือไม่ จากนั้นเห็นชอบหรือไม่เห็นชอบคำขอ หากเห็นชอบ ระบบจะส่งให้ผู้อำนวยการกองบริหารงานคณะพิจารณา</p>
+                        <p>บันทึกผลตรวจกล้องแล้วกดเห็นชอบเพื่อส่งผู้อำนวยการกองบริหารงานคณะ หรือกดไม่เห็นชอบพร้อมระบุเหตุผลเพื่อแจ้งผู้ยื่นคำขอ ระบบจะบันทึกชื่อเจ้าหน้าที่ที่ดำเนินการ</p>
                     </div>
                 </div>
                 <label class="field">ผลตรวจกล้อง
@@ -239,7 +238,7 @@
                         @endforeach
                     </select>
                 </label>
-                <label class="field">ข้อความแจ้งผู้บริหาร (มีภาพ / ไม่มีภาพ / เหตุผลอื่น)
+                <label class="field">ข้อความแจ้งผู้บริหาร / ผู้ยื่น (มีภาพ / ไม่มีภาพ / เหตุผลอื่น)
                     <textarea name="technical_note" required placeholder="เช่น พบภาพชัดเจนในช่วงเวลาที่แจ้ง / ไม่พบภาพเพราะจุดอับ / ภาพไม่ชัดแต่ยังใช้ประกอบได้">{{ old('technical_note') }}</textarea>
                 </label>
                 <label class="field">หากไม่มีภาพ ให้ระบุความสำคัญของจุดนี้
@@ -250,15 +249,15 @@
                     </select>
                 </label>
                 <div class="decision-bar" style="margin-top:0.85rem">
-                    <button class="btn btn-success" type="button" data-officer-decision="approve"><x-icon name="check" /> เห็นชอบคำขอ</button>
-                    <button class="btn btn-danger" type="button" data-officer-decision="reject"><x-icon name="alert" /> ไม่เห็นชอบคำขอ</button>
+                    <button class="btn btn-success" type="submit" name="decision" value="approve"><x-icon name="check" /> เห็นชอบคำขอ</button>
+                    <button class="btn btn-danger" type="button" id="officer-reject-toggle"><x-icon name="alert" /> ไม่เห็นชอบคำขอ</button>
                 </div>
-                <div id="officer-reject-sheet" class="sheet" hidden>
+                <div id="officer-reject-sheet" class="sheet" @if (old('decision') !== 'reject' && ! $errors->has('reject_reason')) hidden @endif>
                     <label class="field">เหตุผลที่ไม่เห็นชอบ
-                        <textarea name="reject_reason" placeholder="อธิบายให้ผู้ยื่นเข้าใจว่าเหตุใดยังไม่เห็นชอบ">{{ old('reject_reason') }}</textarea>
+                        <textarea name="reject_reason" id="officer-reject-reason" placeholder="อธิบายให้ผู้ยื่นเข้าใจว่าเหตุใดยังไม่เห็นชอบ">{{ old('reject_reason') }}</textarea>
                     </label>
+                    <button class="btn btn-danger" type="submit" name="decision" value="reject" id="officer-reject-submit"><x-icon name="alert" /> ยืนยันไม่เห็นชอบและแจ้งผู้ยื่น</button>
                 </div>
-                <button class="btn btn-solid" type="submit" id="officer-submit" hidden>ยืนยันการบันทึก</button>
             </form>
             <form method="POST" action="{{ route('requests.more', $viewingRequest) }}" class="action-panel tone-wait" style="margin-top:1rem">
                 @csrf
@@ -274,31 +273,18 @@
             </form>
             <script>
                 (() => {
-                    const form = document.getElementById('camera');
-                    const decision = document.getElementById('officer-decision');
-                    const rejectSheet = document.getElementById('officer-reject-sheet');
-                    const submit = document.getElementById('officer-submit');
-                    const rejectReason = form.querySelector('[name=reject_reason]');
-                    form.querySelectorAll('[data-officer-decision]').forEach((button) => {
-                        button.addEventListener('click', () => {
-                            decision.value = button.dataset.officerDecision;
-                            submit.hidden = false;
-                            form.querySelectorAll('[data-officer-decision]').forEach((item) => item.classList.toggle('is-picked', item === button));
-                            if (decision.value === 'reject') {
-                                rejectSheet.hidden = false;
-                                rejectReason.required = true;
-                                rejectReason.focus();
-                                submit.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.2 20.2 19H3.8L12 4.2z"/><path d="M12 10v4M12 16.5h.01"/></svg> ยืนยันไม่เห็นชอบคำขอ';
-                                submit.className = 'btn btn-danger';
-                            } else {
-                                rejectSheet.hidden = true;
-                                rejectReason.required = false;
-                                rejectReason.value = '';
-                                submit.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.2l2.4 2.4L16.2 9"/></svg> ยืนยันเห็นชอบและส่งผู้อำนวยการกองบริหารงานคณะ';
-                                submit.className = 'btn btn-success';
-                            }
-                        });
+                    const sheet = document.getElementById('officer-reject-sheet');
+                    const toggle = document.getElementById('officer-reject-toggle');
+                    const reason = document.getElementById('officer-reject-reason');
+                    if (! sheet || ! toggle || ! reason) return;
+                    toggle.addEventListener('click', () => {
+                        sheet.hidden = false;
+                        reason.required = true;
+                        reason.focus();
                     });
+                    if (! sheet.hidden) {
+                        reason.required = true;
+                    }
                 })();
             </script>
         @endif

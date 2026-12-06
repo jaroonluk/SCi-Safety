@@ -22,11 +22,11 @@
                         @if ($viewingRequest->officerReviewer)
                             <p class="review-who">
                                 <x-icon name="person" />
-                                {{ $viewingRequest->officerReviewer->name }}
+                                ผู้ดำเนินการ: {{ $viewingRequest->officerReviewer->name }}
                                 · <a href="mailto:{{ $viewingRequest->officerReviewer->email }}">{{ $viewingRequest->officerReviewer->email }}</a>
                             </p>
                         @else
-                            <p class="review-who">ยังไม่ระบุอีเมลผู้พิจารณา (บันทึกก่อนระบบเก็บผู้ตรวจ)</p>
+                            <p class="review-who">ยังไม่ระบุเจ้าหน้าที่ผู้ดำเนินการ (บันทึกก่อนระบบเก็บผู้ตรวจ)</p>
                         @endif
                     </div>
                 </div>

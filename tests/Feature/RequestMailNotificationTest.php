@@ -60,7 +60,11 @@ class RequestMailNotificationTest extends TestCase
 
     public function test_officer_approve_redirects_with_director_wording(): void
     {
-        $officer = User::factory()->create(['role' => UserRole::CctvAdmin]);
+        $officer = User::factory()->create([
+            'role' => UserRole::CctvAdmin,
+            'name' => 'เจ้าหน้าที่ทดสอบ',
+            'email' => 'officer-test@kku.ac.th',
+        ]);
         User::factory()->create([
             'role' => UserRole::Director,
             'email' => 'director@kku.ac.th',
@@ -73,15 +77,54 @@ class RequestMailNotificationTest extends TestCase
             'decision' => 'approve',
         ])->assertRedirect();
 
-        $this->assertSame(RequestStatus::PendingDirector, $record->fresh()->status);
+        $fresh = $record->fresh();
+        $this->assertSame(RequestStatus::PendingDirector, $fresh->status);
+        $this->assertSame($officer->id, $fresh->officer_reviewed_by_id);
 
-        Http::assertSent(function ($request) use ($record) {
+        Http::assertSent(function ($request) use ($record, $officer) {
             return $request->url() === 'https://api.kku.ac.th/v3/email/send'
                 && $request['to'] === 'jaroonluk@kku.ac.th'
                 && str_contains((string) $request['subject'], $record->reference)
                 && str_contains((string) $request['message'], 'เรียน ผู้อำนวยการกองบริหารงานคณะ')
+                && str_contains((string) $request['message'], $officer->name)
                 && str_contains((string) $request['message'], 'พิจารณาคำขอผ่านระบบ')
                 && str_contains((string) $request['message'], route('requests.show', $record, absolute: true));
+        });
+    }
+
+    public function test_officer_reject_emails_requester_with_reason_and_officer_name(): void
+    {
+        $officer = User::factory()->create([
+            'role' => UserRole::CctvAdmin,
+            'name' => 'เจ้าหน้าที่ไม่เห็นชอบ',
+            'email' => 'reject-officer@kku.ac.th',
+        ]);
+        $requester = User::factory()->create([
+            'name' => 'ผู้ยื่นที่ถูกปฏิเสธ',
+            'email' => 'requester@kkumail.com',
+        ]);
+        $record = $this->request($requester);
+
+        $this->actingAs($officer)->post(route('requests.technical', $record), [
+            'technical_result' => 'found',
+            'technical_note' => 'ตรวจสอบแล้วไม่เข้าข่าย',
+            'decision' => 'reject',
+            'reject_reason' => 'เอกสารไม่ครบถ้วน',
+        ])->assertRedirect();
+
+        $fresh = $record->fresh();
+        $this->assertSame(RequestStatus::Rejected, $fresh->status);
+        $this->assertSame($officer->id, $fresh->officer_reviewed_by_id);
+        $this->assertStringContainsString('เอกสารไม่ครบถ้วน', (string) $fresh->technical_note);
+
+        Http::assertSent(function ($request) use ($record, $officer) {
+            return $request->url() === 'https://api.kku.ac.th/v3/email/send'
+                && $request['to'] === 'jaroonluk@kku.ac.th'
+                && str_contains((string) $request['subject'], $record->reference)
+                && str_contains((string) $request['message'], 'ผู้ยื่นที่ถูกปฏิเสธ')
+                && str_contains((string) $request['message'], $officer->name)
+                && str_contains((string) $request['message'], 'เอกสารไม่ครบถ้วน')
+                && str_contains((string) $request['message'], 'ไม่ได้รับความเห็นชอบ');
         });
     }
 

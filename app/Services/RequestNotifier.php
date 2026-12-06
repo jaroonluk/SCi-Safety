@@ -45,22 +45,65 @@ class RequestNotifier
             return;
         }
 
-        $request->loadMissing('user');
+        $request->loadMissing(['user', 'officerReviewer']);
+        $officer = $this->officerLabel($request);
         $link = $this->link($request);
         $subject = '[SCi-Safety] ขอความอนุเคราะห์พิจารณาคำขอเลขที่ '.$request->reference;
+        $paragraphs = [
+            'เจ้าหน้าที่ผู้รับผิดชอบคำขอได้ตรวจสอบและผ่านเรื่องมายังท่านแล้ว',
+            'ผู้ดำเนินการ: <strong>'.$this->e($officer).'</strong>',
+            'เลขที่คำขอ <strong>'.$this->e($request->reference).'</strong>',
+            $this->summaryBlock($request),
+        ];
+        if (filled($request->technical_note)) {
+            $paragraphs[] = 'ข้อความจากเจ้าหน้าที่:<br><em>'.$this->e((string) $request->technical_note).'</em>';
+        }
+        $paragraphs[] = 'กรุณาพิจารณาคำขอผ่านระบบ';
+
         $body = $this->html(
             'เรียน ผู้อำนวยการกองบริหารงานคณะ',
-            [
-                'เจ้าหน้าที่ผู้รับผิดชอบคำขอได้ตรวจสอบและผ่านเรื่องมายังท่านแล้ว',
-                'เลขที่คำขอ <strong>'.$this->e($request->reference).'</strong>',
-                $this->summaryBlock($request),
-                'กรุณาพิจารณาคำขอผ่านระบบ',
-            ],
+            $paragraphs,
             $link,
             'พิจารณาคำขอผ่านระบบ'
         );
 
         $this->safeSend($this->emailsFor(UserRole::Director), $subject, $body);
+    }
+
+    public function notifyRequesterRejected(ViewingRequest $request): void
+    {
+        if ($request->status !== RequestStatus::Rejected) {
+            return;
+        }
+
+        $request->loadMissing(['user', 'officerReviewer']);
+        $to = strtolower(trim((string) ($request->user?->email ?? '')));
+        if ($to === '') {
+            return;
+        }
+
+        $officer = $this->officerLabel($request);
+        $requesterName = $request->user?->name ?: 'ผู้ยื่นคำขอ';
+        $link = $this->link($request);
+        $subject = '[SCi-Safety] แจ้งผลการพิจารณาคำขอเลขที่ '.$request->reference;
+        $paragraphs = [
+            'คำขออนุญาตดูภาพวงจรปิดเลขที่ <strong>'.$this->e($request->reference).'</strong> ไม่ได้รับความเห็นชอบ',
+            'เจ้าหน้าที่ผู้ตรวจสอบ: <strong>'.$this->e($officer).'</strong>',
+            $this->summaryBlock($request),
+        ];
+        if (filled($request->technical_note)) {
+            $paragraphs[] = 'เหตุผล / ข้อความจากเจ้าหน้าที่:<br><em>'.$this->e((string) $request->technical_note).'</em>';
+        }
+        $paragraphs[] = 'ท่านสามารถเข้าดูรายละเอียดในระบบได้จากลิงก์ด้านล่าง';
+
+        $body = $this->html(
+            'เรียน '.$requesterName,
+            $paragraphs,
+            $link,
+            'เปิดคำขอในระบบ'
+        );
+
+        $this->safeSend([$to], $subject, $body);
     }
 
     public function notifyDeanReview(ViewingRequest $request): void
@@ -151,6 +194,21 @@ class RequestNotifier
         return route('requests.show', $request, absolute: true);
     }
 
+    private function officerLabel(ViewingRequest $request): string
+    {
+        $officer = $request->officerReviewer;
+        if ($officer === null) {
+            return 'เจ้าหน้าที่ผู้รับผิดชอบคำขอ';
+        }
+
+        $label = trim($officer->name);
+        if (filled($officer->email)) {
+            $label .= ' ('.$officer->email.')';
+        }
+
+        return $label !== '' ? $label : 'เจ้าหน้าที่ผู้รับผิดชอบคำขอ';
+    }
+
     private function summaryBlock(ViewingRequest $request): string
     {
         $requester = $request->user?->name ?: 'ผู้ยื่นคำขอ';
@@ -166,6 +224,9 @@ class RequestNotifier
         }
         if (filled($request->purpose)) {
             $rows[] = ['วัตถุประสงค์', (string) $request->purpose];
+        }
+        if ($request->technical_result) {
+            $rows[] = ['ผลตรวจกล้อง', $request->technical_result->label()];
         }
 
         $html = '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin:4px 0 8px;">'
