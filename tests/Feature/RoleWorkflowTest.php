@@ -190,11 +190,15 @@ class RoleWorkflowTest extends TestCase
             'technical_result' => 'blind_spot',
             'technical_note' => 'บริเวณนี้ไม่มีกล้อง',
             'decision' => 'approve',
-            'gap_priority' => 'high',
         ])->assertRedirect();
 
         $this->assertSame(RequestStatus::NoFootage, $gap->fresh()->status);
-        $this->assertTrue(CoverageGap::query()->where('viewing_request_id', $gap->id)->exists());
+        $this->assertTrue(
+            CoverageGap::query()
+                ->where('viewing_request_id', $gap->id)
+                ->where('priority', 'medium')
+                ->exists()
+        );
 
         $viewing = $this->request($owner, [
             'reference' => 'SCI-VIEW-0001',

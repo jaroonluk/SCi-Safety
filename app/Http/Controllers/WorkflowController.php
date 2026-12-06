@@ -134,7 +134,6 @@ class WorkflowController extends Controller
             'technical_note' => ['required', 'string', 'max:2000'],
             'decision' => ['required', Rule::in(['approve', 'reject'])],
             'reject_reason' => ['nullable', 'string', 'max:2000'],
-            'gap_priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
         ]);
 
         if ($data['decision'] === 'reject') {
@@ -142,9 +141,6 @@ class WorkflowController extends Controller
         }
 
         $result = TechnicalResult::from($data['technical_result']);
-        if ($result->lacksFootage()) {
-            $request->validate(['gap_priority' => ['required', Rule::in(['low', 'medium', 'high'])]]);
-        }
 
         DB::transaction(function () use ($request, $record, $data, $result) {
             $decision = $data['decision'];
@@ -180,7 +176,7 @@ class WorkflowController extends Controller
                     'building' => $record->building,
                     'location' => $record->location,
                     'reason' => $result->label(),
-                    'priority' => $data['gap_priority'],
+                    'priority' => 'medium',
                     'created_by' => $request->user()->id,
                 ]);
             }
@@ -278,16 +274,21 @@ class WorkflowController extends Controller
         abort_unless($record->status === RequestStatus::Submitted, 403);
 
         $data = $request->validate(['more_info_note' => ['required', 'string', 'max:2000']]);
+        $note = trim($data['more_info_note']);
         $record->update([
             'status' => RequestStatus::MoreInfo,
             'resume_status' => RequestStatus::Submitted->value,
-            'technical_note' => trim(($record->technical_note ? $record->technical_note."\n" : '').$data['more_info_note']),
+            'officer_reviewed_by_id' => $request->user()->id,
+            'technical_note' => trim(($record->technical_note ? $record->technical_note."\n" : '').$note),
         ]);
         $this->audit->record($request->user(), 'request.more_info', [
             'reference' => $record->reference,
+            'note' => $note,
         ], $request, $record->getMorphClass(), $record->id);
 
-        return back()->with('status', 'ขอข้อมูลเพิ่มจากผู้ยื่นคำขอแล้ว');
+        $this->notifier->notifyRequesterMoreInfo($record->fresh(), $note);
+
+        return back()->with('status', 'บันทึกคำขอข้อมูลเพิ่มแล้ว และส่งอีเมลแจ้งผู้ยื่นคำขอแล้ว');
     }
 
     public function schedule(Request $request, int $viewingRequest): RedirectResponse

@@ -241,13 +241,6 @@
                 <label class="field">ข้อความแจ้งผู้บริหาร / ผู้ยื่น (มีภาพ / ไม่มีภาพ / เหตุผลอื่น)
                     <textarea name="technical_note" required placeholder="เช่น พบภาพชัดเจนในช่วงเวลาที่แจ้ง / ไม่พบภาพเพราะจุดอับ / ภาพไม่ชัดแต่ยังใช้ประกอบได้">{{ old('technical_note') }}</textarea>
                 </label>
-                <label class="field">หากไม่มีภาพ ให้ระบุความสำคัญของจุดนี้
-                    <select name="gap_priority">
-                        <option value="medium">ปานกลาง</option>
-                        <option value="high">สูง</option>
-                        <option value="low">ต่ำ</option>
-                    </select>
-                </label>
                 <div class="decision-bar" style="margin-top:0.85rem">
                     <button class="btn btn-success" type="submit" name="decision" value="approve"><x-icon name="check" /> เห็นชอบคำขอ</button>
                     <button class="btn btn-danger" type="button" id="officer-reject-toggle"><x-icon name="alert" /> ไม่เห็นชอบคำขอ</button>
@@ -265,11 +258,12 @@
                     <span class="action-panel-icon"><x-icon name="message" /></span>
                     <div>
                         <h2>ขอข้อมูลเพิ่มจากผู้ยื่น</h2>
-                        <p>ใช้เมื่อรายละเอียดยังไม่พอให้ตรวจกล้องได้ชัดเจน</p>
+                        <p>ใช้เมื่อรายละเอียดยังไม่พอให้ตรวจกล้องได้ชัดเจน เมื่อบันทึก ระบบจะเก็บข้อความไว้ในคำขอ และ<strong>ส่งอีเมลถึงผู้ยื่นคำขอ</strong> พร้อมลิงก์ให้แก้ไข/ส่งข้อมูลเพิ่มผ่านระบบ</p>
                     </div>
                 </div>
-                <label class="field">ข้อความถึงผู้ยื่น<textarea name="more_info_note" required>{{ old('more_info_note') }}</textarea></label>
-                <button class="btn btn-warn" type="submit"><x-icon name="message" /> ขอข้อมูลเพิ่ม</button>
+                <label class="field">ข้อความถึงผู้ยื่น<textarea name="more_info_note" required placeholder="ระบุข้อมูลที่ต้องการให้ผู้ยื่นเติม เช่น เลขที่หนังสือ ช่วงเวลา หรือจุดที่จำได้ชัดขึ้น">{{ old('more_info_note') }}</textarea></label>
+                <p class="alert" style="background:var(--warn-bg);color:var(--warn);margin:0.75rem 0 0">เมื่อกดปุ่มด้านล่าง ระบบจะส่งอีเมลแจ้งผู้ยื่นคำขอทันที</p>
+                <button class="btn btn-warn" type="submit" style="margin-top:0.85rem"><x-icon name="message" /> ขอข้อมูลเพิ่มและแจ้งผู้ยื่นทางอีเมล</button>
             </form>
             <script>
                 (() => {

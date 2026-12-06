@@ -128,6 +128,40 @@ class RequestMailNotificationTest extends TestCase
         });
     }
 
+    public function test_officer_more_info_emails_requester_with_note_and_edit_link(): void
+    {
+        $officer = User::factory()->create([
+            'role' => UserRole::CctvAdmin,
+            'name' => 'เจ้าหน้าที่ขอข้อมูล',
+            'email' => 'more-info-officer@kku.ac.th',
+        ]);
+        $requester = User::factory()->create([
+            'name' => 'ผู้ยื่นที่ต้องเติมข้อมูล',
+            'email' => 'need-more@kkumail.com',
+        ]);
+        $record = $this->request($requester, ['reference' => 'SCI-MAIL-MORE']);
+
+        $this->actingAs($officer)->post(route('requests.more', $record), [
+            'more_info_note' => 'ขอเลขที่หนังสือราชการเพิ่มเติม',
+        ])->assertRedirect();
+
+        $fresh = $record->fresh();
+        $this->assertSame(RequestStatus::MoreInfo, $fresh->status);
+        $this->assertSame($officer->id, $fresh->officer_reviewed_by_id);
+        $this->assertStringContainsString('ขอเลขที่หนังสือราชการเพิ่มเติม', (string) $fresh->technical_note);
+
+        Http::assertSent(function ($request) use ($officer, $record) {
+            return $request->url() === 'https://api.kku.ac.th/v3/email/send'
+                && $request['to'] === 'jaroonluk@kku.ac.th'
+                && str_contains((string) $request['subject'], 'SCI-MAIL-MORE')
+                && str_contains((string) $request['message'], 'ผู้ยื่นที่ต้องเติมข้อมูล')
+                && str_contains((string) $request['message'], $officer->name)
+                && str_contains((string) $request['message'], 'ขอเลขที่หนังสือราชการเพิ่มเติม')
+                && str_contains((string) $request['message'], 'ส่งข้อมูลเพิ่ม')
+                && str_contains((string) $request['message'], route('requests.show', $record, absolute: true));
+        });
+    }
+
     public function test_director_escalate_and_approve_redirect_with_role_wording(): void
     {
         User::factory()->create([

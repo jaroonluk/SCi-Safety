@@ -106,6 +106,39 @@ class RequestNotifier
         $this->safeSend([$to], $subject, $body);
     }
 
+    public function notifyRequesterMoreInfo(ViewingRequest $request, string $note): void
+    {
+        if ($request->status !== RequestStatus::MoreInfo) {
+            return;
+        }
+
+        $request->loadMissing(['user', 'officerReviewer']);
+        $to = strtolower(trim((string) ($request->user?->email ?? '')));
+        if ($to === '') {
+            return;
+        }
+
+        $officer = $this->officerLabel($request);
+        $requesterName = $request->user?->name ?: 'ผู้ยื่นคำขอ';
+        $link = $this->link($request);
+        $subject = '[SCi-Safety] ขอข้อมูลเพิ่มสำหรับคำขอเลขที่ '.$request->reference;
+        $body = $this->html(
+            'เรียน '.$requesterName,
+            [
+                'เจ้าหน้าที่ผู้รับผิดชอบคำขอขอข้อมูลเพิ่มเติมเพื่อประกอบการตรวจสอบ',
+                'เลขที่คำขอ <strong>'.$this->e($request->reference).'</strong>',
+                'เจ้าหน้าที่ผู้ขอข้อมูล: <strong>'.$this->e($officer).'</strong>',
+                $this->summaryBlock($request),
+                'ข้อความจากเจ้าหน้าที่:<br><em>'.$this->e($note).'</em>',
+                'กรุณาเข้าสู่ระบบด้วยบัญชีที่ใช้ยื่นคำขอ แล้วพิมพ์ข้อมูลเพิ่มในหน้าคำขอนี้ จากนั้นกด <strong>ส่งข้อมูลเพิ่ม</strong>',
+            ],
+            $link,
+            'แก้ไข / ส่งข้อมูลเพิ่มผ่านระบบ'
+        );
+
+        $this->safeSend([$to], $subject, $body);
+    }
+
     public function notifyDeanReview(ViewingRequest $request): void
     {
         if ($request->status !== RequestStatus::PendingDean) {
