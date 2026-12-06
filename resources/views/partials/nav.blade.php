@@ -8,7 +8,7 @@
     $showCreate = false;
     $createLabel = 'แจ้งเรื่องดูภาพ';
 
-    if ($user->role === \App\Enums\UserRole::SuperAdmin) {
+    if ($user->realRole() === \App\Enums\UserRole::SuperAdmin && $user->role === \App\Enums\UserRole::SuperAdmin) {
         $primary[] = $link('admin.users', 'users', 'สิทธิ์', '', ['admin.users']);
         $more = [
             $link('admin.audit', 'document', 'บันทึกการใช้งาน', 'ตรวจย้อนหลังแบบอ่านอย่างเดียว', ['admin.audit'], 'งานระบบ'),

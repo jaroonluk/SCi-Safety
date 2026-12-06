@@ -23,6 +23,7 @@
 
     <section class="card page">
         <h1>เพิ่ม / กำหนดสิทธิ์จาก ApiHub</h1>
+        <p class="alert" style="background:var(--warn-bg);color:var(--warn)">หน้านี้เปิดให้เฉพาะ <strong>ผู้ดูแลระบบสูงสุด</strong> เท่านั้น</p>
         <p>ค้นหาบุคลากรจากระบบคณะ แล้วกำหนดสิทธิ์ได้ทันที แม้ยังไม่เคยเข้าสู่ระบบด้วย Google</p>
 
         @unless ($apiConfigured)

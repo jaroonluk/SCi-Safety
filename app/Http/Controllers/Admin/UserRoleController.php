@@ -29,6 +29,8 @@ class UserRoleController extends Controller
 
     public function index(Request $request): View
     {
+        $this->ensureSuperAdmin();
+
         $query = trim((string) $request->query('q', ''));
         $apiResults = collect();
         $apiError = null;
@@ -57,6 +59,7 @@ class UserRoleController extends Controller
 
     public function searchApiHub(Request $request): JsonResponse
     {
+        $this->ensureSuperAdmin();
         abort_unless($this->apiHub->configured(), 503, 'ยังไม่ได้ตั้งค่า ApiHub');
 
         $query = trim((string) $request->query('q', ''));
@@ -85,6 +88,8 @@ class UserRoleController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        $this->ensureSuperAdmin();
+
         $data = $request->validate([
             'role' => ['required', Rule::enum(UserRole::class)],
         ]);
@@ -110,6 +115,7 @@ class UserRoleController extends Controller
 
     public function assignFromApiHub(Request $request): RedirectResponse
     {
+        $this->ensureSuperAdmin();
         abort_unless($this->apiHub->configured(), 503);
 
         $data = $request->validate([
@@ -188,6 +194,8 @@ class UserRoleController extends Controller
 
     public function cover(Request $request): RedirectResponse
     {
+        $this->ensureSuperAdmin();
+
         $data = $request->validate([
             'officer_user_id' => ['required', 'exists:users,id', 'different:backup_user_id'],
             'backup_user_id' => ['required', 'exists:users,id'],
@@ -200,5 +208,16 @@ class UserRoleController extends Controller
         $this->audit->record($request->user(), 'officer.backup_assigned', $data, $request, $cover->getMorphClass(), $cover->id);
 
         return back()->with('status', 'กำหนดเจ้าหน้าที่สำรองแล้ว ระบบจะมอบหมายงานในช่วงวันที่ระบุ');
+    }
+
+    private function ensureSuperAdmin(): void
+    {
+        $user = auth()->user();
+        abort_unless(
+            $user !== null
+            && $user->realRole() === UserRole::SuperAdmin
+            && $user->role === UserRole::SuperAdmin,
+            403
+        );
     }
 }

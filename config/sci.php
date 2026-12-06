@@ -33,6 +33,19 @@ return [
     ],
 
     /*
+    | KKU Email API (same gateway used by faculty apps such as RICOH print requests).
+    */
+    'kku_mail' => [
+        'token_url' => (string) env('KKU_MAIL_TOKEN_URL', 'https://api.kku.ac.th/v3/auth/token'),
+        'send_url' => (string) env('KKU_MAIL_SEND_URL', 'https://api.kku.ac.th/v3/email/send'),
+        'client_id' => (string) env('KKU_MAIL_CLIENT_ID', ''),
+        'secret_key' => (string) env('KKU_MAIL_SECRET_KEY', ''),
+        'from' => (string) env('KKU_MAIL_FROM', 'noreply@kku.ac.th'),
+        'from_name' => (string) env('KKU_MAIL_FROM_NAME', 'SCi-Safety · คณะวิทยาศาสตร์'),
+        'token_cache_seconds' => (int) env('KKU_MAIL_TOKEN_CACHE_SECONDS', 3000),
+    ],
+
+    /*
     | Friendly labels for building.rep_build codes shown on the request form.
     */
     'building_labels' => [

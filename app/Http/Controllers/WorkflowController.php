@@ -10,6 +10,7 @@ use App\Models\CameraInspection;
 use App\Models\CoverageGap;
 use App\Models\ViewingRequest;
 use App\Services\AuditLogger;
+use App\Services\RequestNotifier;
 use App\Services\RequestWorkflow;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +23,7 @@ class WorkflowController extends Controller
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly RequestWorkflow $workflow,
+        private readonly RequestNotifier $notifier,
     ) {}
 
     public function inbox(): View
@@ -191,6 +193,10 @@ class WorkflowController extends Controller
             ], $request, $record->getMorphClass(), $record->id);
         });
 
+        if ($data['decision'] === 'approve' && $record->fresh()->status === RequestStatus::PendingDirector) {
+            $this->notifier->notifyDirectorReview($record->fresh());
+        }
+
         $message = $data['decision'] === 'reject'
             ? 'บันทึกว่าไม่เห็นชอบคำขอแล้ว'
             : 'บันทึกผลตรวจและส่งเรื่องให้ผู้อำนวยการกองพิจารณาแล้ว';
@@ -246,6 +252,13 @@ class WorkflowController extends Controller
             'comment' => $comment,
             'role' => $user->role->value,
         ], $request, $record->getMorphClass(), $record->id);
+
+        $fresh = $record->fresh();
+        if ($data['decision'] === 'escalate') {
+            $this->notifier->notifyDeanReview($fresh);
+        } elseif ($data['decision'] === 'approve') {
+            $this->notifier->notifyOfficersApproved($fresh);
+        }
 
         $flash = match ($data['decision']) {
             'approve' => 'อนุมัติคำขอแล้ว เจ้าหน้าที่สามารถนัดดูภาพได้',

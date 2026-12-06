@@ -10,6 +10,7 @@ use App\Models\CoverageGap;
 use App\Models\PrivacyNotice;
 use App\Models\ViewingRequest;
 use App\Services\AuditLogger;
+use App\Services\RequestNotifier;
 use App\Services\RequestWorkflow;
 use App\Support\BuildingCatalog;
 use Illuminate\Contracts\View\View;
@@ -23,6 +24,7 @@ class ViewingRequestController extends Controller
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly RequestWorkflow $workflow,
+        private readonly RequestNotifier $notifier,
     ) {}
 
     public function create(): View
@@ -164,6 +166,12 @@ class ViewingRequestController extends Controller
 
             return $record;
         });
+
+        if ($viewingRequest->status === RequestStatus::Submitted) {
+            $this->notifier->notifySubmitted($viewingRequest);
+        } elseif ($viewingRequest->status === RequestStatus::PendingDirector) {
+            $this->notifier->notifyDirectorReview($viewingRequest);
+        }
 
         $statusMessage = $onBehalf
             ? (

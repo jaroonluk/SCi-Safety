@@ -104,4 +104,27 @@ class ApiHubRoleAssignmentTest extends TestCase
 
         $this->assertSame(UserRole::Director, $user->fresh()->role);
     }
+
+    public function test_only_super_admin_can_open_users_admin_page(): void
+    {
+        config([
+            'sci.apihub.url' => 'https://sci.kku.ac.th/apihub',
+            'sci.apihub.token' => 'test-token',
+        ]);
+
+        $super = User::factory()->create(['role' => UserRole::SuperAdmin]);
+        $director = User::factory()->create(['role' => UserRole::Director]);
+        $officer = User::factory()->create(['role' => UserRole::CctvAdmin]);
+        $dean = User::factory()->create(['role' => UserRole::AssociateDean]);
+
+        $this->actingAs($super)->get(route('admin.users'))->assertOk();
+        $this->actingAs($director)->get(route('admin.users'))->assertForbidden();
+        $this->actingAs($officer)->get(route('admin.users'))->assertForbidden();
+        $this->actingAs($dean)->get(route('admin.users'))->assertForbidden();
+        $this->actingAs($director)->get(route('admin.users.apihub', ['q' => 'test']))->assertForbidden();
+        $this->actingAs($officer)->post(route('admin.users.assign'), [
+            'email' => 'x@kku.ac.th',
+            'role' => UserRole::CctvAdmin->value,
+        ])->assertForbidden();
+    }
 }
