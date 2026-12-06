@@ -59,6 +59,7 @@ class GoogleAuthController extends Controller
             })
             ->first();
 
+        // Keep a role that Super Admin assigned from ApiHub before first login.
         if ($user === null) {
             $user = new User([
                 'role' => UserRole::Requester,
@@ -68,7 +69,7 @@ class GoogleAuthController extends Controller
 
         $user->fill([
             'google_id' => $googleUser->getId(),
-            'name' => $googleUser->getName() ?: $email,
+            'name' => $googleUser->getName() ?: ($user->name ?: $email),
             'email' => $email,
             'avatar' => $googleUser->getAvatar(),
             'account_type' => $accountType,

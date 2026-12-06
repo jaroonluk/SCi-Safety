@@ -24,6 +24,15 @@ return [
     'impersonation_enabled' => (bool) env('IMPERSONATION_ENABLED', false),
 
     /*
+    | Staff directory used by Super Admin when assigning roles before first login.
+    */
+    'apihub' => [
+        'url' => rtrim((string) env('SCIKKU_APIHUB_URL', 'https://sci.kku.ac.th/apihub'), '/'),
+        'token' => (string) env('SCIKKU_APIHUB_TOKEN', ''),
+        'cache_seconds' => (int) env('SCIKKU_APIHUB_CACHE_SECONDS', 300),
+    ],
+
+    /*
     | Friendly labels for building.rep_build codes shown on the request form.
     */
     'building_labels' => [

@@ -22,4 +22,20 @@ enum UserRole: string
             self::SuperAdmin => 'ผู้ดูแลระบบสูงสุด',
         };
     }
+
+    /**
+     * Roles that Super Admin can assign from the staff directory.
+     *
+     * @return list<self>
+     */
+    public static function assignableStaffRoles(): array
+    {
+        return [
+            self::CctvAdmin,
+            self::Director,
+            self::AssociateDean,
+            self::SuperAdmin,
+            self::Requester,
+        ];
+    }
 }
