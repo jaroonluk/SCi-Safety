@@ -15,4 +15,13 @@ class CoverageGap extends Model
     {
         return $this->belongsTo(ViewingRequest::class);
     }
+
+    public function priorityLabel(): string
+    {
+        return match ($this->priority) {
+            'high' => 'สูง',
+            'low' => 'ต่ำ',
+            default => 'ปานกลาง',
+        };
+    }
 }

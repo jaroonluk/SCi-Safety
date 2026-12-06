@@ -129,6 +129,20 @@
             <path d="M6.8 6.8l2.2 2.2M15 15l2.2 2.2M17.2 6.8 15 9M9 15l-2.2 2.2"/>
             <circle cx="12" cy="12" r="2.4"/>
             @break
+        @case('pencil')
+            <path d="M4 20h4.2L18.5 9.7a2 2 0 0 0 0-2.8L16.1 4.5a2 2 0 0 0-2.8 0L4 13.8V20z"/>
+            <path d="M12.5 6.2l4.3 4.3"/>
+            @break
+        @case('trash')
+            <path d="M5 8h14M9.5 8V6.5A1.5 1.5 0 0 1 11 5h2a1.5 1.5 0 0 1 1.5 1.5V8M8 8l.8 11h6.4L16 8"/>
+            @break
+        @case('wrench')
+            <path d="M14.5 6.5a3.5 3.5 0 0 0-4.7 4.7L4 17v3h3l5.8-5.8a3.5 3.5 0 0 0 4.7-4.7L15.2 12l-2.4-2.4 1.7-3.1z"/>
+            @break
+        @case('plus')
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 8v8M8 12h8"/>
+            @break
         @default
             <circle cx="12" cy="12" r="9"/>
             <path d="M12 11v5M12 8h.01"/>

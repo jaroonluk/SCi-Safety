@@ -16,52 +16,143 @@ class CameraController extends Controller
 {
     public function __construct(private readonly AuditLogger $audit) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
         $this->openMonthlyRound();
 
+        $period = now()->format('Y-m');
+        $inspections = CameraInspection::query()
+            ->with(['camera', 'ticket'])
+            ->where('period', $period)
+            ->get()
+            ->sortBy(fn (CameraInspection $row) => [$row->result !== null, $row->camera?->code ?? ''])
+            ->values();
+
+        $doneCount = $inspections->whereNotNull('result')->count();
+
         return view('cameras.index', [
             'cameras' => Camera::query()->orderBy('code')->get(),
-            'inspections' => CameraInspection::query()->with(['camera', 'ticket'])->where('period', now()->format('Y-m'))->get(),
-            'tickets' => RepairTicket::query()->with('inspection.camera')->latest()->get(),
-            'gaps' => CoverageGap::query()->latest()->limit(30)->get(),
+            'inspections' => $inspections,
+            'inspectionPeriod' => now()->format('m/Y'),
+            'inspectionDone' => $doneCount,
+            'inspectionTotal' => $inspections->count(),
+            'tickets' => RepairTicket::query()
+                ->with('inspection.camera')
+                ->where('status', '!=', 'done')
+                ->latest()
+                ->get(),
+            'closedTickets' => RepairTicket::query()
+                ->with('inspection.camera')
+                ->where('status', 'done')
+                ->latest()
+                ->limit(10)
+                ->get(),
+            'gaps' => CoverageGap::query()->latest()->limit(50)->get(),
+            'editCamera' => $request->filled('edit_camera')
+                ? Camera::query()->find($request->integer('edit_camera'))
+                : null,
+            'editGap' => $request->filled('edit_gap')
+                ? CoverageGap::query()->find($request->integer('edit_gap'))
+                : null,
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate([
-            'code' => ['required', 'string', 'max:40', 'unique:cameras,code'],
-            'name' => ['required', 'string', 'max:160'],
-            'building' => ['required', 'string', 'max:120'],
-            'floor' => ['nullable', 'string', 'max:40'],
-            'coverage' => ['required', 'string', 'max:200'],
-            'status' => ['required', Rule::in(['normal', 'broken', 'waiting_repair', 'closed'])],
-            'retention_days' => ['required', 'integer', 'min:1', 'max:365'],
-        ]);
-
+        $data = $this->validatedCamera($request);
         $camera = Camera::query()->create($data);
-        $this->audit->record($request->user(), 'camera.created', ['code' => $camera->code], $request, $camera->getMorphClass(), $camera->id);
+        $this->audit->record($request->user(), 'camera.created', [
+            'code' => $camera->code,
+            'actor_name' => $request->user()->name,
+            'actor_email' => $request->user()->email,
+        ], $request, $camera->getMorphClass(), $camera->id);
 
-        return back()->with('status', 'เพิ่มกล้อง '.$camera->code.' แล้ว');
+        return redirect()
+            ->route('cameras.index')
+            ->with('status', 'เพิ่มกล้อง '.$camera->code.' แล้ว');
+    }
+
+    public function update(Request $request, Camera $camera): RedirectResponse
+    {
+        $data = $this->validatedCamera($request, $camera);
+        $before = $camera->only(['code', 'name', 'building', 'floor', 'coverage', 'status', 'retention_days']);
+        $camera->update($data);
+        $this->audit->record($request->user(), 'camera.updated', [
+            'code' => $camera->code,
+            'before' => $before,
+            'after' => $camera->only(['code', 'name', 'building', 'floor', 'coverage', 'status', 'retention_days']),
+            'actor_name' => $request->user()->name,
+            'actor_email' => $request->user()->email,
+        ], $request, $camera->getMorphClass(), $camera->id);
+
+        return redirect()
+            ->route('cameras.index')
+            ->with('status', 'อัปเดตกล้อง '.$camera->code.' แล้ว');
+    }
+
+    public function destroy(Request $request, Camera $camera): RedirectResponse
+    {
+        $code = $camera->code;
+        $camera->delete();
+        $this->audit->record($request->user(), 'camera.deleted', [
+            'code' => $code,
+            'actor_name' => $request->user()->name,
+            'actor_email' => $request->user()->email,
+        ], $request, $camera->getMorphClass(), $camera->id);
+
+        return redirect()
+            ->route('cameras.index')
+            ->with('status', 'ลบกล้อง '.$code.' แล้ว');
     }
 
     public function gap(Request $request): RedirectResponse
     {
-        $data = $request->validate([
-            'building' => ['required', 'string', 'max:120'],
-            'location' => ['required', 'string', 'max:200'],
-            'reason' => ['required', 'string', 'max:200'],
-            'priority' => ['required', Rule::in(['low', 'medium', 'high'])],
-        ]);
-
+        $data = $this->validatedGap($request);
         $gap = CoverageGap::query()->create([
             ...$data,
             'created_by' => $request->user()->id,
         ]);
-        $this->audit->record($request->user(), 'coverage_gap.registered', $data, $request, $gap->getMorphClass(), $gap->id);
+        $this->audit->record($request->user(), 'coverage_gap.registered', [
+            ...$data,
+            'actor_name' => $request->user()->name,
+            'actor_email' => $request->user()->email,
+        ], $request, $gap->getMorphClass(), $gap->id);
 
-        return back()->with('status', 'บันทึกจุดเสี่ยงที่ไม่มีกล้องแล้ว');
+        return redirect()
+            ->route('cameras.index')
+            ->with('status', 'บันทึกจุดเสี่ยงที่ไม่มีกล้องแล้ว');
+    }
+
+    public function updateGap(Request $request, CoverageGap $gap): RedirectResponse
+    {
+        $data = $this->validatedGap($request);
+        $before = $gap->only(['building', 'location', 'reason', 'priority']);
+        $gap->update($data);
+        $this->audit->record($request->user(), 'coverage_gap.updated', [
+            'before' => $before,
+            'after' => $data,
+            'actor_name' => $request->user()->name,
+            'actor_email' => $request->user()->email,
+        ], $request, $gap->getMorphClass(), $gap->id);
+
+        return redirect()
+            ->route('cameras.index')
+            ->with('status', 'อัปเดตจุดเสี่ยงแล้ว');
+    }
+
+    public function destroyGap(Request $request, CoverageGap $gap): RedirectResponse
+    {
+        $summary = $gap->building.' · '.$gap->location;
+        $gap->delete();
+        $this->audit->record($request->user(), 'coverage_gap.deleted', [
+            'summary' => $summary,
+            'actor_name' => $request->user()->name,
+            'actor_email' => $request->user()->email,
+        ], $request, $gap->getMorphClass(), $gap->id);
+
+        return redirect()
+            ->route('cameras.index')
+            ->with('status', 'ลบจุดเสี่ยงแล้ว');
     }
 
     public function inspect(Request $request, CameraInspection $inspection): RedirectResponse
@@ -89,6 +180,8 @@ class CameraController extends Controller
         $this->audit->record($request->user(), 'camera.inspected', [
             'code' => $inspection->camera->code,
             'result' => $data['result'],
+            'actor_name' => $request->user()->name,
+            'actor_email' => $request->user()->email,
         ], $request, $inspection->getMorphClass(), $inspection->id);
 
         return back()->with('status', 'บันทึกผลตรวจประจำเดือนแล้ว');
@@ -104,9 +197,42 @@ class CameraController extends Controller
         if ($data['status'] === 'done') {
             $ticket->inspection->camera->update(['status' => 'normal']);
         }
-        $this->audit->record($request->user(), 'repair.updated', ['status' => $data['status']], $request, $ticket->getMorphClass(), $ticket->id);
+        $this->audit->record($request->user(), 'repair.updated', [
+            'status' => $data['status'],
+            'actor_name' => $request->user()->name,
+            'actor_email' => $request->user()->email,
+        ], $request, $ticket->getMorphClass(), $ticket->id);
 
         return back()->with('status', 'อัปเดตงานซ่อมแล้ว');
+    }
+
+    /**
+     * @return array{code: string, name: string, building: string, floor: ?string, coverage: string, status: string, retention_days: int}
+     */
+    private function validatedCamera(Request $request, ?Camera $camera = null): array
+    {
+        return $request->validate([
+            'code' => ['required', 'string', 'max:40', Rule::unique('cameras', 'code')->ignore($camera?->id)],
+            'name' => ['required', 'string', 'max:160'],
+            'building' => ['required', 'string', 'max:120'],
+            'floor' => ['nullable', 'string', 'max:40'],
+            'coverage' => ['required', 'string', 'max:200'],
+            'status' => ['required', Rule::in(['normal', 'broken', 'waiting_repair', 'closed'])],
+            'retention_days' => ['required', 'integer', 'min:1', 'max:365'],
+        ]);
+    }
+
+    /**
+     * @return array{building: string, location: string, reason: string, priority: string}
+     */
+    private function validatedGap(Request $request): array
+    {
+        return $request->validate([
+            'building' => ['required', 'string', 'max:120'],
+            'location' => ['required', 'string', 'max:200'],
+            'reason' => ['required', 'string', 'max:200'],
+            'priority' => ['required', Rule::in(['low', 'medium', 'high'])],
+        ]);
     }
 
     private function openMonthlyRound(): void

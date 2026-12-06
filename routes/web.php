@@ -46,7 +46,11 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:cctv_admin,super_admin')->group(function () {
         Route::get('/cameras', [CameraController::class, 'index'])->name('cameras.index');
         Route::post('/cameras', [CameraController::class, 'store'])->name('cameras.store');
+        Route::put('/cameras/{camera}', [CameraController::class, 'update'])->name('cameras.update');
+        Route::delete('/cameras/{camera}', [CameraController::class, 'destroy'])->name('cameras.destroy');
         Route::post('/cameras/gaps', [CameraController::class, 'gap'])->name('cameras.gaps');
+        Route::put('/cameras/gaps/{gap}', [CameraController::class, 'updateGap'])->name('cameras.gaps.update');
+        Route::delete('/cameras/gaps/{gap}', [CameraController::class, 'destroyGap'])->name('cameras.gaps.destroy');
     });
 
     Route::middleware('role:director,associate_dean,super_admin')->group(function () {
