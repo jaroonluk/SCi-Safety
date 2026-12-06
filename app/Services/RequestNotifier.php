@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Models\OfficerCover;
 use App\Models\User;
 use App\Models\ViewingRequest;
+use App\Support\ThaiDate;
 use Throwable;
 
 class RequestNotifier
@@ -247,6 +248,56 @@ class RequestNotifier
     public function notifyOfficersApproved(ViewingRequest $request): void
     {
         $this->notifyResponsibleOfficerDecision($request, 'approve');
+    }
+
+    public function notifyRequesterAppointment(ViewingRequest $request): void
+    {
+        if ($request->status !== RequestStatus::Scheduled || $request->appointment_at === null) {
+            return;
+        }
+
+        $request->loadMissing(['user', 'officerReviewer']);
+        $to = strtolower(trim((string) ($request->user?->email ?? '')));
+        if ($to === '') {
+            return;
+        }
+
+        $requesterName = $request->user?->name ?: 'ผู้ยื่นคำขอ';
+        $when = ThaiDate::datetime($request->appointment_at, true);
+        $place = trim((string) $request->appointment_place) ?: '-';
+        $participants = trim((string) $request->participants) ?: '-';
+        $officer = $this->officerLabel($request);
+        $link = $this->link($request);
+
+        $details = '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin:4px 0 8px;">'
+            .'<table style="width:100%;border-collapse:collapse;font-size:14px;">'
+            .'<tr><td style="padding:4px 8px 4px 0;color:#64748b;vertical-align:top;white-space:nowrap;">วันเวลา</td>'
+            .'<td style="padding:4px 0;color:#0f172a;"><strong>'.$this->e($when).'</strong></td></tr>'
+            .'<tr><td style="padding:4px 8px 4px 0;color:#64748b;vertical-align:top;white-space:nowrap;">สถานที่</td>'
+            .'<td style="padding:4px 0;color:#0f172a;">'.$this->e($place).'</td></tr>'
+            .'<tr><td style="padding:4px 8px 4px 0;color:#64748b;vertical-align:top;white-space:nowrap;">ผู้ร่วม</td>'
+            .'<td style="padding:4px 0;color:#0f172a;">'.$this->e($participants).'</td></tr>'
+            .'<tr><td style="padding:4px 8px 4px 0;color:#64748b;vertical-align:top;white-space:nowrap;">เจ้าหน้าที่</td>'
+            .'<td style="padding:4px 0;color:#0f172a;">'.$this->e($officer).'</td></tr>'
+            .'</table></div>';
+
+        $body = $this->html(
+            'เรียน '.$requesterName,
+            [
+                'เจ้าหน้าที่ได้กำหนดนัดหมายดูภาพวงจรปิดสำหรับคำขอเลขที่ <strong>'.$this->e($request->reference).'</strong> แล้ว',
+                $details,
+                'กรุณาเข้าสู่ระบบเพื่อยืนยันว่ามาตามนัดได้ และอ่านรายละเอียดเพิ่มเติม',
+                'การดูภาพต้องทำต่อหน้าเจ้าหน้าที่ และห้ามคัดลอก ถ่ายภาพหน้าจอ หรือส่งมอบไฟล์ภาพ',
+            ],
+            $link,
+            'เปิดคำขอและยืนยันนัดหมาย'
+        );
+
+        $this->safeSend(
+            [$to],
+            '[SCi-Safety] แจ้งนัดหมายดูภาพ · '.$request->reference,
+            $body
+        );
     }
 
     /**

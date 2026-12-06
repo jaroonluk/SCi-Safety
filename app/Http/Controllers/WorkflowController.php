@@ -331,7 +331,9 @@ class WorkflowController extends Controller
             'actor_email' => $request->user()->email,
         ], $request, $record->getMorphClass(), $record->id);
 
-        return back()->with('status', 'นัดหมายดูภาพแล้ว การดูภาพต้องทำต่อหน้าเจ้าหน้าที่ และห้ามคัดลอกไฟล์');
+        $this->notifier->notifyRequesterAppointment($record->fresh());
+
+        return back()->with('status', 'นัดหมายดูภาพแล้ว และส่งอีเมลแจ้งผู้ยื่นคำขอแล้ว การดูภาพต้องทำต่อหน้าเจ้าหน้าที่ และห้ามคัดลอกไฟล์');
     }
 
     public function viewing(Request $request, int $viewingRequest): RedirectResponse

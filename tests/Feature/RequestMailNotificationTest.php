@@ -319,6 +319,46 @@ class RequestMailNotificationTest extends TestCase
         });
     }
 
+    public function test_schedule_emails_requester_with_appointment_details(): void
+    {
+        $officer = User::factory()->create([
+            'role' => UserRole::CctvAdmin,
+            'name' => 'เจ้าหน้าที่นัดหมาย',
+            'email' => 'scheduler@kku.ac.th',
+        ]);
+        $requester = User::factory()->create([
+            'name' => 'ผู้ยื่นที่ได้รับนัด',
+            'email' => 'appointment-user@kkumail.com',
+        ]);
+        $record = $this->request($requester, [
+            'status' => RequestStatus::Approved,
+            'reference' => 'SCI-MAIL-APT',
+            'officer_decision' => 'approve',
+            'officer_reviewed_by_id' => $officer->id,
+        ]);
+
+        $when = now()->addDay()->setTime(10, 30);
+
+        $this->actingAs($officer)->post(route('requests.schedule', $record), [
+            'appointment_at' => $when->format('Y-m-d H:i:s'),
+            'appointment_place' => 'ห้องควบคุมความปลอดภัย',
+            'participants' => 'ผู้ยื่นและเจ้าหน้าที่',
+        ])->assertRedirect();
+
+        $this->assertSame(RequestStatus::Scheduled, $record->fresh()->status);
+
+        Http::assertSent(function ($request) use ($record) {
+            return $request->url() === 'https://api.kku.ac.th/v3/email/send'
+                && $request['to'] === 'jaroonluk@kku.ac.th'
+                && str_contains((string) $request['subject'], 'SCI-MAIL-APT')
+                && str_contains((string) $request['message'], 'ผู้ยื่นที่ได้รับนัด')
+                && str_contains((string) $request['message'], 'ห้องควบคุมความปลอดภัย')
+                && str_contains((string) $request['message'], 'ผู้ยื่นและเจ้าหน้าที่')
+                && str_contains((string) $request['message'], 'ยืนยันนัดหมาย')
+                && str_contains((string) $request['message'], route('requests.show', $record, absolute: true));
+        });
+    }
+
     /**
      * @param  array<string, mixed>  $extra
      * @return array<string, mixed>
