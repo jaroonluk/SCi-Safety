@@ -334,12 +334,36 @@ class RoleWorkflowTest extends TestCase
             'more_info_note' => 'ขอเลขที่หนังสือ',
         ])->assertRedirect();
 
+        $this->actingAs($admin)
+            ->get(route('requests.show', $request))
+            ->assertOk()
+            ->assertSee('กำลังรอข้อมูลจากผู้ยื่นคำขอ')
+            ->assertSee('อยู่ระหว่างรอข้อมูลจากผู้ยื่น')
+            ->assertSee('ขอเลขที่หนังสือ');
+
         $this->actingAs($owner)->post(route('requests.supplement', $request), [
             'supplement_note' => 'หนังสือที่ 123',
-        ])->assertRedirect();
+        ])->assertRedirect(route('requests.show', $request));
 
         $this->assertSame(RequestStatus::Submitted, $request->fresh()->status);
         $this->assertStringContainsString('ขอเลขที่หนังสือ', (string) $request->fresh()->technical_note);
+        $this->assertSame('หนังสือที่ 123', $request->fresh()->supplement_note);
+
+        $this->actingAs($owner)
+            ->get(route('requests.show', $request))
+            ->assertOk()
+            ->assertSee('ท่านส่งข้อมูลแล้ว')
+            ->assertSee('ข้อความที่ท่านส่งถึงเจ้าหน้าที่แล้ว')
+            ->assertSee('หนังสือที่ 123')
+            ->assertSee('ขอเลขที่หนังสือ');
+
+        $this->actingAs($admin)
+            ->get(route('requests.show', $request))
+            ->assertOk()
+            ->assertSee('ผู้ยื่นส่งข้อมูลกลับมาแล้ว')
+            ->assertSee('ข้อความตอบกลับจากผู้ยื่นถึงเจ้าหน้าที่')
+            ->assertSee('หนังสือที่ 123')
+            ->assertSee('ขอเลขที่หนังสือ');
     }
 
     public function test_director_may_approve_without_comment_but_must_explain_rejection(): void

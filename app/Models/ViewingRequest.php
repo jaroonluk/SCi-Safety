@@ -131,6 +131,34 @@ class ViewingRequest extends Model
         return $this->status->label();
     }
 
+    public function isAwaitingRequesterInfo(): bool
+    {
+        return $this->status === RequestStatus::MoreInfo;
+    }
+
+    public function requesterHasRepliedInfo(): bool
+    {
+        return filled($this->supplement_note)
+            && $this->status === RequestStatus::Submitted;
+    }
+
+    public function infoExchangeHint(): ?string
+    {
+        if ($this->isAwaitingRequesterInfo()) {
+            return 'อยู่ระหว่างรอข้อมูลจากผู้ยื่นคำขอ';
+        }
+
+        if ($this->requesterHasRepliedInfo()) {
+            return 'ผู้ยื่นคำขอส่งข้อมูลกลับมาแล้ว — รอเจ้าหน้าที่ตรวจต่อ';
+        }
+
+        if (filled($this->supplement_note)) {
+            return 'มีข้อความตอบกลับจากผู้ยื่นคำขอแล้ว';
+        }
+
+        return null;
+    }
+
     public function urgencyLabel(): string
     {
         return $this->urgency === 'urgent' ? 'เร่งด่วน' : 'ปกติ';
@@ -201,7 +229,9 @@ class ViewingRequest extends Model
         } elseif ($this->status === RequestStatus::PendingDirector) {
             $definitions[2]['hint'] = 'อยู่ที่ผู้อำนวยการกองบริหารงานคณะพิจารณา';
         } elseif ($this->status === RequestStatus::MoreInfo) {
-            $definitions[1]['hint'] = 'เจ้าหน้าที่ขอข้อมูลเพิ่มจากท่าน';
+            $definitions[1]['hint'] = 'อยู่ระหว่างรอข้อมูลจากผู้ยื่นคำขอ';
+        } elseif ($this->requesterHasRepliedInfo()) {
+            $definitions[1]['hint'] = 'ผู้ยื่นส่งข้อมูลกลับมาแล้ว รอเจ้าหน้าที่ตรวจต่อ';
         } elseif ($this->status === RequestStatus::Approved) {
             $definitions[3]['hint'] = 'อนุมัติแล้ว รอเจ้าหน้าที่เปิดนัด';
         } elseif ($this->status === RequestStatus::Scheduled) {
@@ -236,8 +266,10 @@ class ViewingRequest extends Model
         }
 
         $next = match ($this->status) {
-            RequestStatus::Submitted => 'ขั้นตอนที่ 2 จาก 5 · เจ้าหน้าที่กำลังตรวจสอบคำขอและกล้อง',
-            RequestStatus::MoreInfo => 'ขั้นตอนที่ 2 จาก 5 · กรุณาส่งข้อมูลเพิ่มด้านล่างเพื่อให้เจ้าหน้าที่ตรวจต่อ',
+            RequestStatus::Submitted => $this->requesterHasRepliedInfo()
+                ? 'ขั้นตอนที่ 2 จาก 5 · ผู้ยื่นส่งข้อมูลเพิ่มแล้ว รอเจ้าหน้าที่ตรวจสอบต่อ'
+                : 'ขั้นตอนที่ 2 จาก 5 · เจ้าหน้าที่กำลังตรวจสอบคำขอและกล้อง',
+            RequestStatus::MoreInfo => 'ขั้นตอนที่ 2 จาก 5 · อยู่ระหว่างรอข้อมูลจากผู้ยื่นคำขอ',
             RequestStatus::PendingDirector => 'ขั้นตอนที่ 3 จาก 5 · อยู่ที่ผู้อำนวยการกองบริหารงานคณะพิจารณา',
             RequestStatus::PendingDean => 'ขั้นตอนที่ 3 จาก 5 · อยู่ที่รองคณบดีฝ่ายบริหารพิจารณา',
             RequestStatus::Approved => 'ขั้นตอนที่ 4 จาก 5 · อนุมัติแล้ว รอเจ้าหน้าที่กำหนดวันนัดดูภาพ',

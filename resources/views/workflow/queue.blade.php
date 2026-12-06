@@ -17,8 +17,10 @@
 
         $waitingLabel = function ($item) {
             return match ($item->status) {
-                \App\Enums\RequestStatus::Submitted => 'ค้างที่เจ้าหน้าที่ · เพิ่งยื่นใหม่',
-                \App\Enums\RequestStatus::MoreInfo => 'ค้างที่ผู้ยื่น · รอข้อมูลเพิ่ม',
+                \App\Enums\RequestStatus::Submitted => $item->requesterHasRepliedInfo()
+                    ? 'ค้างที่เจ้าหน้าที่ · ผู้ยื่นส่งข้อมูลกลับแล้ว'
+                    : 'ค้างที่เจ้าหน้าที่ · เพิ่งยื่นใหม่',
+                \App\Enums\RequestStatus::MoreInfo => 'ค้างที่ผู้ยื่น · อยู่ระหว่างรอข้อมูลเพิ่ม',
                 \App\Enums\RequestStatus::PendingDirector => 'ค้างที่ผู้อำนวยการกองบริหารงานคณะ',
                 \App\Enums\RequestStatus::PendingDean => 'ค้างที่รองคณบดีฝ่ายบริหาร',
                 \App\Enums\RequestStatus::Approved => 'ค้างที่เจ้าหน้าที่ · รอนัดหมาย',
@@ -33,8 +35,10 @@
 
         $action = function ($item) {
             return match ($item->status) {
-                \App\Enums\RequestStatus::Submitted => 'ตรวจและเห็นชอบ/ไม่เห็นชอบ',
-                \App\Enums\RequestStatus::MoreInfo => 'รอผู้ยื่นส่งข้อมูล',
+                \App\Enums\RequestStatus::Submitted => $item->requesterHasRepliedInfo()
+                    ? 'อ่านข้อมูลที่ส่งกลับ แล้วตรวจต่อ'
+                    : 'ตรวจและเห็นชอบ/ไม่เห็นชอบ',
+                \App\Enums\RequestStatus::MoreInfo => 'อยู่ระหว่างรอข้อมูลจากผู้ยื่น',
                 \App\Enums\RequestStatus::PendingDirector => 'ติดตามผลผู้อำนวยการกองบริหารงานคณะ',
                 \App\Enums\RequestStatus::PendingDean => 'ติดตามผลรองคณบดีฝ่ายบริหาร',
                 \App\Enums\RequestStatus::Approved => 'เปิดฟอร์มนัดหมาย',

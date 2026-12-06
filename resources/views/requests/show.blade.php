@@ -76,6 +76,8 @@
 
         @include('requests.partials.progress')
 
+        @include('requests.partials.info-exchange')
+
         @if ($reviewer)
             <section class="detail-block tone-sand">
                 <div class="detail-block-head">
@@ -212,13 +214,30 @@
         <p class="request-footnote"><x-icon name="lock" /> การอนุมัติหมายถึงให้นัดดูภาพภายใต้การควบคุมของเจ้าหน้าที่ ไม่มีการดาวน์โหลดหรือส่งมอบไฟล์ภาพ</p>
 
         @if ($viewingRequest->user_id === auth()->id() && $viewingRequest->status === \App\Enums\RequestStatus::MoreInfo)
-            <form method="POST" action="{{ route('requests.supplement', $viewingRequest) }}">
+            <form method="POST" action="{{ route('requests.supplement', $viewingRequest) }}" class="action-panel tone-wait">
                 @csrf
-                <h2>ข้อมูลที่ขอเพิ่ม</h2>
-                <p>พิมพ์รายละเอียดหรือเลขที่เอกสาร เช่น ใบแจ้งความ ได้ที่นี่ โดยไม่ต้องแนบภาพหรือวิดีโอ</p>
-                <label class="field">ข้อความถึงเจ้าหน้าที่<textarea name="supplement_note" required>{{ old('supplement_note') }}</textarea></label>
-                <button class="btn btn-solid" type="submit">ส่งข้อมูลเพิ่ม</button>
+                <div class="action-panel-head">
+                    <span class="action-panel-icon"><x-icon name="message" /></span>
+                    <div>
+                        <h2>ส่งข้อมูลเพิ่มถึงเจ้าหน้าที่</h2>
+                        <p>พิมพ์รายละเอียดหรือเลขที่เอกสาร เช่น ใบแจ้งความ ได้ที่นี่ โดยไม่ต้องแนบภาพหรือวิดีโอ หลังส่งแล้วเจ้าหน้าที่จะเห็นข้อความนี้ในระบบทันที</p>
+                    </div>
+                </div>
+                <label class="field">ข้อความถึงเจ้าหน้าที่<textarea name="supplement_note" required placeholder="เช่น เลขที่หนังสือ ... / รายละเอียดเพิ่มเติม ...">{{ old('supplement_note') }}</textarea></label>
+                <button class="btn btn-solid" type="submit" style="margin-top:0.85rem">ส่งข้อมูลเพิ่ม</button>
             </form>
+        @endif
+
+        @if ($isOfficer && $viewingRequest->status === \App\Enums\RequestStatus::MoreInfo)
+            <section class="action-panel tone-wait" aria-label="รอข้อมูลจากผู้ยื่น">
+                <div class="action-panel-head">
+                    <span class="action-panel-icon"><x-icon name="message" /></span>
+                    <div>
+                        <h2>กำลังรอข้อมูลจากผู้ยื่นคำขอ</h2>
+                        <p>ยังตรวจหรือเห็นชอบต่อไม่ได้ จนกว่าผู้ยื่นจะส่งข้อมูลเพิ่มกลับมาในระบบ</p>
+                    </div>
+                </div>
+            </section>
         @endif
 
         @if ($isOfficer && $viewingRequest->status === \App\Enums\RequestStatus::Submitted)
@@ -228,7 +247,13 @@
                     <span class="action-panel-icon"><x-icon name="camera" /></span>
                     <div>
                         <h2>ตรวจสอบคำขอและแจ้งผู้บริหาร</h2>
-                        <p>บันทึกผลตรวจกล้องแล้วกดเห็นชอบเพื่อส่งผู้อำนวยการกองบริหารงานคณะ หรือกดไม่เห็นชอบพร้อมระบุเหตุผลเพื่อแจ้งผู้ยื่นคำขอ ระบบจะบันทึกชื่อเจ้าหน้าที่ที่ดำเนินการ</p>
+                        <p>
+                            @if ($viewingRequest->requesterHasRepliedInfo())
+                                ผู้ยื่นส่งข้อมูลเพิ่มแล้ว อ่านข้อความด้านบนแล้วบันทึกผลตรวจกล้อง จากนั้นกดเห็นชอบหรือไม่เห็นชอบ
+                            @else
+                                บันทึกผลตรวจกล้องแล้วกดเห็นชอบเพื่อส่งผู้อำนวยการกองบริหารงานคณะ หรือกดไม่เห็นชอบพร้อมระบุเหตุผลเพื่อแจ้งผู้ยื่นคำขอ ระบบจะบันทึกชื่อเจ้าหน้าที่ที่ดำเนินการ
+                            @endif
+                        </p>
                     </div>
                 </div>
                 <label class="field">ผลตรวจกล้อง

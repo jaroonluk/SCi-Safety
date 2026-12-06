@@ -229,7 +229,9 @@ class ViewingRequestController extends Controller
         ]);
         $this->audit->record($request->user(), 'request.supplemented', ['reference' => $record->reference], $request, $record->getMorphClass(), $record->id);
 
-        return back()->with('status', 'ส่งข้อมูลเพิ่มแล้ว');
+        return redirect()
+            ->route('requests.show', $record)
+            ->with('status', 'ส่งข้อมูลเพิ่มแล้ว ท่านสามารถตรวจข้อความที่ส่งไปได้ในหน้ารายละเอียดคำขอ');
     }
 
     public function confirmAppointment(Request $request, int $viewingRequest): RedirectResponse
