@@ -11,6 +11,7 @@ use App\Models\RepairTicket;
 use App\Models\ViewingRequest;
 use App\Services\CameraFleetInsights;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -20,7 +21,7 @@ class ReportController extends Controller
         private readonly CameraFleetInsights $fleetInsights,
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
         $requests = ViewingRequest::query()->get();
         $closed = $requests->whereIn('status', [
@@ -40,7 +41,9 @@ class ReportController extends Controller
             RequestStatus::MoreInfo,
         ]);
         $decided = $approved->count() + $rejected->count();
-        $fleet = $this->fleetInsights->summary();
+        $fleet = $this->fleetInsights->summary(
+            $request->filled('year') ? $request->integer('year') : null
+        );
 
         return view('reports.index', [
             'total' => $requests->count(),

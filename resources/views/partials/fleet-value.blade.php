@@ -1,10 +1,14 @@
 @php
     /** @var array $fleet */
     $compact = $compact ?? false;
-    $maxBar = max(1, ...collect($fleet['yearly'])->flatMap(fn ($row) => [
+    $yearValues = collect($fleet['yearly'])->flatMap(fn ($row) => [
         $row['requests'],
         $row['repairs'] + $row['faults'],
-    ])->all());
+    ])->all();
+    $maxBar = max(1, ...($yearValues ?: [0]));
+    $selectedYear = $fleet['selected_year_ce'] ?? null;
+    $selectedBe = $fleet['selected_year_be'] ?? null;
+    $yearRoute = $compact ? 'reports.index' : 'cameras.index';
 @endphp
 
 <section class="fleet-value {{ $compact ? 'is-compact' : '' }}" id="fleet-value" aria-label="สถิติความคุ้มค่ากล้องวงจรปิด">
@@ -14,10 +18,35 @@
             <h2>{{ $compact ? 'สถิติกล้องและบริการขอดูภาพ' : 'แดชบอร์ดความคุ้มค่ากล้องวงจรปิด' }}</h2>
             <p>สรุปจำนวนกล้อง การชำรุด/ซ่อม และการใช้บริการขอดูภาพ เพื่อประกอบการวางแผนและงบประมาณ</p>
         </div>
-        @unless ($compact)
-            <a class="btn btn-quiet" href="{{ route('reports.index') }}#fleet-value"><x-icon name="chart" /> เปิดรายงานเต็ม</a>
-        @endunless
+        <div class="fleet-head-actions">
+            @if (count($fleet['yearly']) > 0)
+                <form method="GET" action="{{ route($yearRoute) }}" class="fleet-year-picker">
+                    @foreach (request()->except('year') as $key => $value)
+                        @if (is_scalar($value))
+                            <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                        @endif
+                    @endforeach
+                    <label for="fleet-year-select">เลือกปี</label>
+                    <select id="fleet-year-select" name="year" onchange="this.form.submit()">
+                        @foreach ($fleet['yearly'] as $row)
+                            <option value="{{ $row['year_ce'] }}" @selected($selectedYear === $row['year_ce'])>
+                                พ.ศ. {{ $row['year_be'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                </form>
+            @endif
+            @unless ($compact)
+                <a class="btn btn-quiet" href="{{ route('reports.index', array_filter(['year' => $selectedYear])) }}#fleet-value"><x-icon name="chart" /> เปิดรายงานเต็ม</a>
+            @endunless
+        </div>
     </div>
+
+    @if ($selectedBe)
+        <p class="fleet-year-banner">กำลังแสดงข้อมูลปี <strong>พ.ศ. {{ $selectedBe }}</strong> · ปีที่มีข้อมูลเท่านั้น และเรียงปีล่าสุดไว้บนสุด</p>
+    @else
+        <p class="fleet-year-banner">ยังไม่มีข้อมูลรายปีของคำขอดูภาพหรือการซ่อม</p>
+    @endif
 
     <div class="fleet-kpis">
         <article>
@@ -26,12 +55,12 @@
             <small>ปกติ {{ $fleet['cameras_normal'] }} · ชำรุด/รอซ่อม {{ $fleet['cameras_faulty'] }} · ปิด {{ $fleet['cameras_closed'] }}</small>
         </article>
         <article>
-            <span><x-icon name="wrench" /> งานซ่อมสะสม</span>
+            <span><x-icon name="wrench" /> งานซ่อม{{ $selectedBe ? ' ปี '.$selectedBe : '' }}</span>
             <strong>{{ number_format($fleet['open_repairs'] + $fleet['repairs_done']) }}</strong>
             <small>ค้าง {{ $fleet['open_repairs'] }} · ซ่อมเสร็จ {{ $fleet['repairs_done'] }}</small>
         </article>
         <article>
-            <span><x-icon name="clipboard" /> คำขอดูภาพทั้งหมด</span>
+            <span><x-icon name="clipboard" /> คำขอดูภาพ{{ $selectedBe ? ' ปี '.$selectedBe : '' }}</span>
             <strong>{{ number_format($fleet['requests_total']) }}</strong>
             <small>ให้บริการได้ {{ $fleet['requests_served'] }} · ไม่พบภาพ {{ $fleet['requests_no_footage'] }}</small>
         </article>
@@ -45,47 +74,64 @@
     <div class="fleet-year-grid">
         <article class="fleet-year-card">
             <h3>การใช้บริการขอดูภาพรายปี</h3>
-            <p>จำนวนคำขอที่ยื่น และคำขอที่ผ่านจนให้บริการได้</p>
-            <ul class="fleet-bars">
-                @foreach ($fleet['yearly'] as $row)
-                    <li>
-                        <div class="fleet-bar-label">
-                            <strong>{{ $row['year_be'] }}</strong>
-                            <em>{{ $row['requests'] }} คำขอ · บริการได้ {{ $row['served'] }} · ดูภาพแล้ว {{ $row['viewed'] }}</em>
-                        </div>
-                        <div class="fleet-bar-track">
-                            <span class="is-request" style="width: {{ round(($row['requests'] / $maxBar) * 100) }}%"></span>
-                            <span class="is-served" style="width: {{ round(($row['served'] / $maxBar) * 100) }}%"></span>
-                        </div>
-                    </li>
-                @endforeach
-            </ul>
+            <p>แสดงเฉพาะปีที่มีข้อมูล · ปีล่าสุดอยู่บนสุด · คลิกปีเพื่อดูแดชบอร์ด</p>
+            @if (count($fleet['yearly']) === 0)
+                <p class="fleet-empty">ยังไม่มีคำขอดูภาพในปีใด</p>
+            @else
+                <ul class="fleet-bars">
+                    @foreach ($fleet['yearly'] as $row)
+                        <li class="{{ $selectedYear === $row['year_ce'] ? 'is-selected' : '' }}">
+                            <a class="fleet-year-link" href="{{ route($yearRoute, array_merge(request()->except('year'), ['year' => $row['year_ce']])) }}#fleet-value">
+                                <div class="fleet-bar-label">
+                                    <strong>พ.ศ. {{ $row['year_be'] }}</strong>
+                                    <em>{{ $row['requests'] }} คำขอ · บริการได้ {{ $row['served'] }} · ดูภาพแล้ว {{ $row['viewed'] }}</em>
+                                </div>
+                                <div class="fleet-bar-track">
+                                    <span class="is-request" style="width: {{ round(($row['requests'] / $maxBar) * 100) }}%"></span>
+                                    <span class="is-served" style="width: {{ round(($row['served'] / $maxBar) * 100) }}%"></span>
+                                </div>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
         </article>
 
         <article class="fleet-year-card">
             <h3>การชำรุด / ซ่อมรายปี</h3>
-            <p>ครั้งที่พบปัญหาจากการตรวจ และครั้งที่เปิดงานซ่อม</p>
-            <ul class="fleet-bars">
-                @foreach ($fleet['yearly'] as $row)
-                    @php $issueCount = $row['repairs'] + $row['faults']; @endphp
-                    <li>
-                        <div class="fleet-bar-label">
-                            <strong>{{ $row['year_be'] }}</strong>
-                            <em>ซ่อม {{ $row['repairs'] }} · พบผิดปกติ {{ $row['faults'] }}</em>
-                        </div>
-                        <div class="fleet-bar-track">
-                            <span class="is-repair" style="width: {{ round(($issueCount / $maxBar) * 100) }}%"></span>
-                        </div>
-                    </li>
-                @endforeach
-            </ul>
+            <p>แสดงเฉพาะปีที่มีข้อมูล · ปีล่าสุดอยู่บนสุด · คลิกปีเพื่อดูแดชบอร์ด</p>
+            @if (count($fleet['yearly']) === 0)
+                <p class="fleet-empty">ยังไม่มีการชำรุดหรืองานซ่อมในปีใด</p>
+            @else
+                <ul class="fleet-bars">
+                    @foreach ($fleet['yearly'] as $row)
+                        @php $issueCount = $row['repairs'] + $row['faults']; @endphp
+                        <li class="{{ $selectedYear === $row['year_ce'] ? 'is-selected' : '' }}">
+                            <a class="fleet-year-link" href="{{ route($yearRoute, array_merge(request()->except('year'), ['year' => $row['year_ce']])) }}#fleet-value">
+                                <div class="fleet-bar-label">
+                                    <strong>พ.ศ. {{ $row['year_be'] }}</strong>
+                                    <em>ซ่อม {{ $row['repairs'] }} · พบผิดปกติ {{ $row['faults'] }}</em>
+                                </div>
+                                <div class="fleet-bar-track">
+                                    <span class="is-repair" style="width: {{ round(($issueCount / $maxBar) * 100) }}%"></span>
+                                </div>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
         </article>
     </div>
 
     <p class="fleet-note">
-        อ่านง่ายสำหรับงบประมาณ: กล้อง {{ number_format($fleet['cameras_total']) }} ตัว รองรับคำขอดูภาพสะสม
-        {{ number_format($fleet['requests_total']) }} ครั้ง และให้บริการได้ {{ number_format($fleet['requests_served']) }} ครั้ง
-        · จุดเสี่ยงที่ควรพิจารณาติดตั้งเพิ่ม {{ number_format($fleet['gaps_total']) }} จุด
+        @if ($selectedBe)
+            ปี พ.ศ. {{ $selectedBe }}: คำขอดูภาพ {{ number_format($fleet['requests_total']) }} ครั้ง ให้บริการได้ {{ number_format($fleet['requests_served']) }} ครั้ง
+            · งานซ่อม {{ number_format($fleet['open_repairs'] + $fleet['repairs_done']) }} ครั้ง
+            · กล้องในระบบปัจจุบัน {{ number_format($fleet['cameras_total']) }} ตัว
+            · จุดเสี่ยง {{ number_format($fleet['gaps_total']) }} จุด
+        @else
+            กล้องในระบบปัจจุบัน {{ number_format($fleet['cameras_total']) }} ตัว · จุดเสี่ยง {{ number_format($fleet['gaps_total']) }} จุด · ยังไม่มีข้อมูลรายปี
+        @endif
     </p>
 </section>
 
@@ -106,6 +152,41 @@
             gap: 0.75rem;
             align-items: flex-start;
             flex-wrap: wrap;
+        }
+        .fleet-head-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.55rem;
+            align-items: center;
+        }
+        .fleet-year-picker {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            border: 1px solid #99f6e4;
+            background: #fff;
+            border-radius: 999px;
+            padding: 0.35rem 0.7rem;
+        }
+        .fleet-year-picker label {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #0f766e;
+        }
+        .fleet-year-picker select {
+            border: 0;
+            background: transparent;
+            font-weight: 700;
+            color: #134e4a;
+            min-width: 7rem;
+        }
+        .fleet-year-banner {
+            margin: 0;
+            padding: 0.55rem 0.75rem;
+            border-radius: 10px;
+            background: #ecfdf5;
+            color: #115e59;
+            font-size: 0.9rem;
         }
         .fleet-kicker {
             margin: 0 0 0.25rem;
@@ -164,7 +245,31 @@
         }
         .fleet-year-card h3 { margin: 0 0 0.2rem; font-size: 1rem; }
         .fleet-year-card > p { margin: 0 0 0.75rem; color: var(--muted); font-size: 0.86rem; }
+        .fleet-empty {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.9rem;
+            padding: 0.6rem 0;
+        }
         .fleet-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+        .fleet-bars li.is-selected {
+            border-radius: 10px;
+            background: #f0fdfa;
+            outline: 1px solid #5eead4;
+        }
+        .fleet-year-link {
+            display: block;
+            padding: 0.45rem 0.5rem;
+            border-radius: 10px;
+            color: inherit;
+            text-decoration: none;
+        }
+        .fleet-year-link:hover {
+            background: #f8fafc;
+        }
+        .fleet-bars li.is-selected .fleet-year-link:hover {
+            background: transparent;
+        }
         .fleet-bar-label {
             display: flex;
             justify-content: space-between;
@@ -207,6 +312,7 @@
         @media (max-width: 640px) {
             .fleet-kpis { grid-template-columns: 1fr; }
             .fleet-bar-label { flex-direction: column; align-items: flex-start; }
+            .fleet-year-picker { width: 100%; justify-content: space-between; }
         }
     </style>
     @endpush

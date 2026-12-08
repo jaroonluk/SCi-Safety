@@ -58,7 +58,9 @@ class CameraController extends Controller
             'editGap' => $request->filled('edit_gap')
                 ? CoverageGap::query()->find($request->integer('edit_gap'))
                 : null,
-            'fleet' => $this->insights->summary(),
+            'fleet' => $this->insights->summary(
+                $request->filled('year') ? $request->integer('year') : null
+            ),
         ]);
     }
 

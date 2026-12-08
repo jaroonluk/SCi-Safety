@@ -26,18 +26,23 @@ class CameraFleetInsights
      *   requests_total: int,
      *   requests_served: int,
      *   requests_no_footage: int,
+     *   selected_year_ce: int|null,
+     *   selected_year_be: int|null,
      *   yearly: list<array{
      *     year_ce: int,
      *     year_be: int,
      *     requests: int,
      *     served: int,
      *     viewed: int,
+     *     no_footage: int,
      *     repairs: int,
+     *     repairs_open: int,
+     *     repairs_done: int,
      *     faults: int
      *   }>
      * }
      */
-    public function summary(?int $years = 5): array
+    public function summary(?int $selectedYear = null): array
     {
         $cameras = Camera::query()->get(['id', 'status']);
         $faultyStatuses = ['broken', 'waiting_repair'];
@@ -57,25 +62,35 @@ class CameraFleetInsights
             ->get(['id', 'created_at', 'result']);
 
         $yearly = $this->yearlyRows(
-            years: max(1, $years),
             requests: $requests,
             servedStatuses: $servedStatuses,
             tickets: $tickets,
             faultInspections: $faultInspections,
         );
 
+        $availableYears = array_column($yearly, 'year_ce');
+        $resolvedYear = $selectedYear !== null && in_array($selectedYear, $availableYears, true)
+            ? $selectedYear
+            : ($availableYears[0] ?? null);
+
+        $selectedRow = $resolvedYear === null
+            ? null
+            : collect($yearly)->firstWhere('year_ce', $resolvedYear);
+
         return [
             'cameras_total' => $cameras->count(),
             'cameras_normal' => $cameras->where('status', 'normal')->count(),
             'cameras_faulty' => $cameras->whereIn('status', $faultyStatuses)->count(),
             'cameras_closed' => $cameras->where('status', 'closed')->count(),
-            'open_repairs' => $tickets->where('status', '!=', 'done')->count(),
-            'repairs_done' => $tickets->where('status', 'done')->count(),
+            'open_repairs' => $selectedRow['repairs_open'] ?? 0,
+            'repairs_done' => $selectedRow['repairs_done'] ?? 0,
             'gaps_total' => CoverageGap::query()->count(),
             'gaps_high' => CoverageGap::query()->where('priority', 'high')->count(),
-            'requests_total' => $requests->count(),
-            'requests_served' => $requests->whereIn('status', $servedStatuses)->count(),
-            'requests_no_footage' => $requests->where('status', RequestStatus::NoFootage)->count(),
+            'requests_total' => $selectedRow['requests'] ?? 0,
+            'requests_served' => $selectedRow['served'] ?? 0,
+            'requests_no_footage' => $selectedRow['no_footage'] ?? 0,
+            'selected_year_ce' => $resolvedYear,
+            'selected_year_be' => $resolvedYear !== null ? $resolvedYear + 543 : null,
             'yearly' => $yearly,
         ];
     }
@@ -85,19 +100,38 @@ class CameraFleetInsights
      * @param  list<RequestStatus>  $servedStatuses
      * @param  Collection<int, RepairTicket>  $tickets
      * @param  Collection<int, CameraInspection>  $faultInspections
-     * @return list<array{year_ce: int, year_be: int, requests: int, served: int, viewed: int, repairs: int, faults: int}>
+     * @return list<array{
+     *   year_ce: int,
+     *   year_be: int,
+     *   requests: int,
+     *   served: int,
+     *   viewed: int,
+     *   no_footage: int,
+     *   repairs: int,
+     *   repairs_open: int,
+     *   repairs_done: int,
+     *   faults: int
+     * }>
      */
     private function yearlyRows(
-        int $years,
         Collection $requests,
         array $servedStatuses,
         Collection $tickets,
         Collection $faultInspections,
     ): array {
-        $current = (int) now()->format('Y');
+        $years = collect()
+            ->merge($requests->pluck('created_at'))
+            ->merge($tickets->pluck('created_at'))
+            ->merge($faultInspections->pluck('created_at'))
+            ->filter()
+            ->map(fn ($date) => (int) Carbon::parse($date)->format('Y'))
+            ->unique()
+            ->sortDesc()
+            ->values();
+
         $rows = [];
 
-        for ($year = $current - ($years - 1); $year <= $current; $year++) {
+        foreach ($years as $year) {
             $start = Carbon::create($year, 1, 1)->startOfDay();
             $end = Carbon::create($year, 12, 31)->endOfDay();
 
@@ -105,24 +139,36 @@ class CameraFleetInsights
                 fn (ViewingRequest $row) => $row->created_at !== null
                     && $row->created_at->between($start, $end)
             );
+            $yearTickets = $tickets->filter(
+                fn (RepairTicket $row) => $row->created_at !== null
+                    && $row->created_at->between($start, $end)
+            );
+            $yearFaults = $faultInspections->filter(
+                fn (CameraInspection $row) => $row->created_at !== null
+                    && $row->created_at->between($start, $end)
+            )->count();
+
+            $requestCount = $yearRequests->count();
+            $repairCount = $yearTickets->count();
+
+            if ($requestCount === 0 && $repairCount === 0 && $yearFaults === 0) {
+                continue;
+            }
 
             $rows[] = [
                 'year_ce' => $year,
                 'year_be' => $year + 543,
-                'requests' => $yearRequests->count(),
+                'requests' => $requestCount,
                 'served' => $yearRequests->whereIn('status', $servedStatuses)->count(),
                 'viewed' => $yearRequests->whereIn('status', [
                     RequestStatus::Viewed,
                     RequestStatus::Closed,
                 ])->count(),
-                'repairs' => $tickets->filter(
-                    fn (RepairTicket $row) => $row->created_at !== null
-                        && $row->created_at->between($start, $end)
-                )->count(),
-                'faults' => $faultInspections->filter(
-                    fn (CameraInspection $row) => $row->created_at !== null
-                        && $row->created_at->between($start, $end)
-                )->count(),
+                'no_footage' => $yearRequests->where('status', RequestStatus::NoFootage)->count(),
+                'repairs' => $repairCount,
+                'repairs_open' => $yearTickets->where('status', '!=', 'done')->count(),
+                'repairs_done' => $yearTickets->where('status', 'done')->count(),
+                'faults' => $yearFaults,
             ];
         }
 
