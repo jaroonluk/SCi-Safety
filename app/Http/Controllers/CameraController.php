@@ -10,8 +10,10 @@ use App\Services\AuditLogger;
 use App\Services\CameraFleetInsights;
 use App\Services\CameraInspectionReport;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class CameraController extends Controller
@@ -232,6 +234,13 @@ class CameraController extends Controller
 
     public function newRound(Request $request, Camera $camera): RedirectResponse
     {
+        if (! Schema::hasColumn('camera_inspections', 'round')) {
+            return back()->with(
+                'error',
+                'ฐานข้อมูลของแอปยังไม่มีคอลัมน์ round กรุณารันบนเซิร์ฟเวอร์แอป: php artisan cameras:ensure-inspection-rounds-schema'
+            );
+        }
+
         $period = now()->format('Y-m');
 
         $pending = CameraInspection::query()
@@ -244,16 +253,23 @@ class CameraController extends Controller
             return back()->with('error', 'กล้อง '.$camera->code.' ยังมีรอบที่ยังไม่ได้บันทึกผลตรวจ');
         }
 
-        $maxRound = (int) CameraInspection::query()
+        $nextRound = (int) CameraInspection::query()
             ->where('camera_id', $camera->id)
             ->where('period', $period)
-            ->max('round');
+            ->count() + 1;
 
-        $inspection = CameraInspection::query()->create([
-            'camera_id' => $camera->id,
-            'period' => $period,
-            'round' => $maxRound + 1,
-        ]);
+        try {
+            $inspection = CameraInspection::query()->create([
+                'camera_id' => $camera->id,
+                'period' => $period,
+                'round' => $nextRound,
+            ]);
+        } catch (QueryException $e) {
+            return back()->with(
+                'error',
+                'เปิดรอบตรวจใหม่ไม่สำเร็จ (มักเพราะยังไม่ลบ unique เดิม) กรุณารัน: php artisan cameras:ensure-inspection-rounds-schema'
+            );
+        }
 
         $this->audit->record($request->user(), 'camera.inspection_round_opened', [
             'code' => $camera->code,
@@ -341,11 +357,15 @@ class CameraController extends Controller
                 continue;
             }
 
-            CameraInspection::query()->create([
+            $payload = [
                 'camera_id' => $cameraId,
                 'period' => $period,
-                'round' => 1,
-            ]);
+            ];
+            if (Schema::hasColumn('camera_inspections', 'round')) {
+                $payload['round'] = 1;
+            }
+
+            CameraInspection::query()->create($payload);
         }
     }
 }
