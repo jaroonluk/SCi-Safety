@@ -41,6 +41,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/requests/{viewingRequest}/viewing', [WorkflowController::class, 'viewing'])->name('requests.viewing');
         Route::post('/requests/{viewingRequest}/close', [WorkflowController::class, 'close'])->name('requests.close');
         Route::post('/inspections/{inspection}', [CameraController::class, 'inspect'])->name('inspections.update');
+        Route::post('/cameras/{camera}/inspection-rounds', [CameraController::class, 'newRound'])->name('inspections.new-round');
         Route::post('/tickets/{ticket}', [CameraController::class, 'ticket'])->name('tickets.update');
     });
 

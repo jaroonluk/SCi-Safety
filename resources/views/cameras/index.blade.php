@@ -42,13 +42,21 @@
                     </div>
                     <div>
                         <strong>{{ $inspectionDone }}/{{ $inspectionTotal }}</strong>
-                        <span>ตรวจเดือน {{ $inspectionPeriod }}</span>
+                        <span>กล้องที่ตรวจเดือน {{ $inspectionPeriod }}</span>
+                    </div>
+                    <div>
+                        <strong>{{ $inspectionRoundsDone }}</strong>
+                        <span>รอบตรวจ · ปัญหา {{ $inspectionProblems }}</span>
                     </div>
                 </div>
             @endif
         </header>
 
         @include('partials.fleet-value', ['fleet' => $fleet, 'compact' => false])
+
+        @if ($isOfficer)
+            @include('cameras.partials.inspection-summary', ['summary' => $inspectionSummary])
+        @endif
 
         <div class="cam-layout">
             <section class="card page cam-panel" id="cameras">
@@ -247,11 +255,11 @@
                     <span class="cam-panel-ico tone-blue"><x-icon name="clipboard" /></span>
                     <div>
                         <h2>ตรวจเช็กเดือน {{ $inspectionPeriod }}</h2>
-                        <p>บันทึกผลตรวจกล้องแต่ละจุด แยกจากงานทะเบียนด้านบน</p>
+                        <p>บันทึกผลตรวจได้หลายรอบต่อเดือน หลังซ่อมเสร็จให้กด “เปิดรอบตรวจใหม่” หากพบปัญหาอีก</p>
                     </div>
                     <div class="cam-progress">
                         <strong>{{ $inspectionPercent }}%</strong>
-                        <span>เสร็จ {{ $inspectionDone }}/{{ $inspectionTotal }}</span>
+                        <span>กล้อง {{ $inspectionDone }}/{{ $inspectionTotal }} · รวม {{ $inspectionRoundsDone }} รอบ</span>
                     </div>
                 </div>
 
@@ -264,32 +272,47 @@
                 @else
                     <div class="cam-inspect-grid">
                         @foreach ($inspections as $inspection)
-                            <form method="POST" action="{{ route('inspections.update', $inspection) }}" class="cam-inspect-card @if ($inspection->result) is-done @endif">
-                                @csrf
-                                <div class="cam-inspect-top">
-                                    <div>
-                                        <strong>{{ $inspection->camera->code }}</strong>
-                                        <small>{{ $inspection->camera->name }} · {{ $inspection->camera->building }}</small>
+                            @php
+                                $cameraRounds = (int) ($roundCounts[$inspection->camera_id] ?? 1);
+                                $canOpenRound = filled($inspection->result);
+                            @endphp
+                            <div class="cam-inspect-card @if ($inspection->result) is-done @endif">
+                                <form method="POST" action="{{ route('inspections.update', $inspection) }}">
+                                    @csrf
+                                    <div class="cam-inspect-top">
+                                        <div>
+                                            <strong>{{ $inspection->camera->code }}</strong>
+                                            <small>{{ $inspection->camera->name }} · {{ $inspection->camera->building }}</small>
+                                            <small>รอบที่ {{ $inspection->round }} · รวม {{ $cameraRounds }} รอบเดือนนี้</small>
+                                        </div>
+                                        <span class="pill pill-{{ $inspection->result === 'normal' ? 'success' : ($inspection->result ? 'warning' : 'info') }}">
+                                            {{ $inspection->resultLabel() }}
+                                        </span>
                                     </div>
-                                    <span class="pill pill-{{ $inspection->result === 'normal' ? 'success' : ($inspection->result ? 'warning' : 'info') }}">
-                                        {{ $inspection->resultLabel() }}
-                                    </span>
-                                </div>
-                                <label class="field">ผลตรวจ
-                                    <select name="result" required>
-                                        <option value="normal" @selected($inspection->result === 'normal')>ปกติ</option>
-                                        <option value="shifted" @selected($inspection->result === 'shifted')>มุมเบี่ยง</option>
-                                        <option value="blur" @selected($inspection->result === 'blur')>เลนส์มัว</option>
-                                        <option value="no_signal" @selected($inspection->result === 'no_signal')>สัญญาณขาดหาย</option>
-                                    </select>
-                                </label>
-                                <label class="field">หมายเหตุ
-                                    <input name="note" value="{{ $inspection->note }}" placeholder="ถ้ามีปัญหา ระบุสั้น ๆ">
-                                </label>
-                                <button class="btn btn-solid" type="submit">
-                                    <x-icon name="check" /> บันทึกผลตรวจ
-                                </button>
-                            </form>
+                                    <label class="field">ผลตรวจ
+                                        <select name="result" required>
+                                            <option value="normal" @selected($inspection->result === 'normal')>ปกติ</option>
+                                            <option value="shifted" @selected($inspection->result === 'shifted')>มุมเบี่ยง</option>
+                                            <option value="blur" @selected($inspection->result === 'blur')>เลนส์มัว</option>
+                                            <option value="no_signal" @selected($inspection->result === 'no_signal')>สัญญาณขาดหาย</option>
+                                        </select>
+                                    </label>
+                                    <label class="field">หมายเหตุ
+                                        <input name="note" value="{{ $inspection->note }}" placeholder="ถ้ามีปัญหา ระบุสั้น ๆ">
+                                    </label>
+                                    <button class="btn btn-solid" type="submit">
+                                        <x-icon name="check" /> บันทึกผลตรวจรอบนี้
+                                    </button>
+                                </form>
+                                @if ($canOpenRound)
+                                    <form method="POST" action="{{ route('inspections.new-round', $inspection->camera) }}" class="cam-round-form">
+                                        @csrf
+                                        <button class="btn btn-quiet" type="submit">
+                                            <x-icon name="clipboard" /> เปิดรอบตรวจใหม่
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
                         @endforeach
                     </div>
                 @endif

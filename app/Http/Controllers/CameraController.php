@@ -8,6 +8,7 @@ use App\Models\CoverageGap;
 use App\Models\RepairTicket;
 use App\Services\AuditLogger;
 use App\Services\CameraFleetInsights;
+use App\Services\CameraInspectionReport;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,7 @@ class CameraController extends Controller
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly CameraFleetInsights $insights,
+        private readonly CameraInspectionReport $inspectionReport,
     ) {}
 
     public function index(Request $request): View
@@ -25,21 +27,45 @@ class CameraController extends Controller
         $this->openMonthlyRound();
 
         $period = now()->format('Y-m');
-        $inspections = CameraInspection::query()
-            ->with(['camera', 'ticket'])
+        $periodRows = CameraInspection::query()
+            ->with(['camera', 'ticket', 'tickets'])
             ->where('period', $period)
-            ->get()
+            ->get();
+
+        $roundCounts = $periodRows
+            ->groupBy('camera_id')
+            ->map(fn ($rows) => $rows->count());
+
+        $inspections = $periodRows
+            ->groupBy('camera_id')
+            ->map(fn ($rows) => $rows->sortByDesc('round')->first())
             ->sortBy(fn (CameraInspection $row) => [$row->result !== null, $row->camera?->code ?? ''])
             ->values();
 
-        $doneCount = $inspections->whereNotNull('result')->count();
+        $camerasTotal = Camera::query()->count();
+        $camerasDone = $periodRows
+            ->whereNotNull('result')
+            ->pluck('camera_id')
+            ->unique()
+            ->count();
+        $roundsDone = $periodRows->whereNotNull('result')->count();
+        $problemsThisMonth = $periodRows->whereNotNull('result')->where('result', '!=', 'normal')->count();
+
+        $report = $this->inspectionReport->summarize(
+            mode: $request->input('inspect_mode', 'month'),
+            year: $request->filled('inspect_year') ? $request->integer('inspect_year') : null,
+            month: $request->input('inspect_month'),
+        );
 
         return view('cameras.index', [
             'cameras' => Camera::query()->orderBy('code')->get(),
             'inspections' => $inspections,
+            'roundCounts' => $roundCounts,
             'inspectionPeriod' => now()->format('m/Y'),
-            'inspectionDone' => $doneCount,
-            'inspectionTotal' => $inspections->count(),
+            'inspectionDone' => $camerasDone,
+            'inspectionTotal' => $camerasTotal,
+            'inspectionRoundsDone' => $roundsDone,
+            'inspectionProblems' => $problemsThisMonth,
             'tickets' => RepairTicket::query()
                 ->with('inspection.camera')
                 ->where('status', '!=', 'done')
@@ -49,7 +75,7 @@ class CameraController extends Controller
                 ->with('inspection.camera')
                 ->where('status', 'done')
                 ->latest()
-                ->limit(10)
+                ->limit(20)
                 ->get(),
             'gaps' => CoverageGap::query()->latest()->limit(50)->get(),
             'editCamera' => $request->filled('edit_camera')
@@ -61,6 +87,7 @@ class CameraController extends Controller
             'fleet' => $this->insights->summary(
                 $request->filled('year') ? $request->integer('year') : null
             ),
+            'inspectionSummary' => $report,
         ]);
     }
 
@@ -175,23 +202,71 @@ class CameraController extends Controller
             'inspected_by' => $request->user()->id,
         ]);
 
-        if ($data['result'] !== 'normal' && $inspection->ticket === null) {
+        $openedTicket = false;
+        if ($data['result'] !== 'normal' && ! $inspection->hasOpenTicket()) {
             RepairTicket::query()->create([
                 'camera_inspection_id' => $inspection->id,
                 'status' => 'open',
                 'note' => $data['note'] ?? $inspection->resultLabel(),
             ]);
             $inspection->camera->update(['status' => 'waiting_repair']);
+            $openedTicket = true;
         }
 
         $this->audit->record($request->user(), 'camera.inspected', [
             'code' => $inspection->camera->code,
             'result' => $data['result'],
+            'period' => $inspection->period,
+            'round' => $inspection->round,
+            'opened_ticket' => $openedTicket,
             'actor_name' => $request->user()->name,
             'actor_email' => $request->user()->email,
         ], $request, $inspection->getMorphClass(), $inspection->id);
 
-        return back()->with('status', 'บันทึกผลตรวจประจำเดือนแล้ว');
+        return back()->with(
+            'status',
+            'บันทึกผลตรวจรอบที่ '.$inspection->round.' แล้ว'
+            .($openedTicket ? ' และเปิดงานซ่อมใหม่' : '')
+        );
+    }
+
+    public function newRound(Request $request, Camera $camera): RedirectResponse
+    {
+        $period = now()->format('Y-m');
+
+        $pending = CameraInspection::query()
+            ->where('camera_id', $camera->id)
+            ->where('period', $period)
+            ->whereNull('result')
+            ->exists();
+
+        if ($pending) {
+            return back()->with('error', 'กล้อง '.$camera->code.' ยังมีรอบที่ยังไม่ได้บันทึกผลตรวจ');
+        }
+
+        $maxRound = (int) CameraInspection::query()
+            ->where('camera_id', $camera->id)
+            ->where('period', $period)
+            ->max('round');
+
+        $inspection = CameraInspection::query()->create([
+            'camera_id' => $camera->id,
+            'period' => $period,
+            'round' => $maxRound + 1,
+        ]);
+
+        $this->audit->record($request->user(), 'camera.inspection_round_opened', [
+            'code' => $camera->code,
+            'period' => $period,
+            'round' => $inspection->round,
+            'actor_name' => $request->user()->name,
+            'actor_email' => $request->user()->email,
+        ], $request, $inspection->getMorphClass(), $inspection->id);
+
+        return redirect()
+            ->route('cameras.index', request()->only(['year', 'inspect_mode', 'inspect_year', 'inspect_month']))
+            ->with('status', 'เปิดรอบตรวจที่ '.$inspection->round.' ของกล้อง '.$camera->code.' แล้ว')
+            ->withFragment('inspections');
     }
 
     public function ticket(Request $request, RepairTicket $ticket): RedirectResponse
@@ -245,10 +320,31 @@ class CameraController extends Controller
     private function openMonthlyRound(): void
     {
         $period = now()->format('Y-m');
+
         foreach (Camera::query()->pluck('id') as $cameraId) {
-            CameraInspection::query()->firstOrCreate([
+            $hasPending = CameraInspection::query()
+                ->where('camera_id', $cameraId)
+                ->where('period', $period)
+                ->whereNull('result')
+                ->exists();
+
+            if ($hasPending) {
+                continue;
+            }
+
+            $hasAny = CameraInspection::query()
+                ->where('camera_id', $cameraId)
+                ->where('period', $period)
+                ->exists();
+
+            if ($hasAny) {
+                continue;
+            }
+
+            CameraInspection::query()->create([
                 'camera_id' => $cameraId,
                 'period' => $period,
+                'round' => 1,
             ]);
         }
     }

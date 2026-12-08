@@ -87,11 +87,12 @@ return new class extends Migration
             $table->id();
             $table->foreignId('camera_id')->constrained()->cascadeOnDelete();
             $table->string('period');
+            $table->unsignedInteger('round')->default(1);
             $table->string('result')->nullable();
             $table->text('note')->nullable();
             $table->foreignId('inspected_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
-            $table->unique(['camera_id', 'period']);
+            $table->unique(['camera_id', 'period', 'round'], 'camera_inspections_camera_id_period_round_unique');
         });
 
         Schema::create('repair_tickets', function (Blueprint $table) {
