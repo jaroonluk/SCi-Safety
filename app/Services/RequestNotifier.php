@@ -107,6 +107,38 @@ class RequestNotifier
         $this->safeSend([$to], $subject, $body);
     }
 
+    public function notifyRequesterReferSecurity(ViewingRequest $request, string $note): void
+    {
+        if ($request->status !== RequestStatus::ReferSecurity) {
+            return;
+        }
+
+        $request->loadMissing(['user', 'officerReviewer']);
+        $to = strtolower(trim((string) ($request->user?->email ?? '')));
+        if ($to === '') {
+            return;
+        }
+
+        $officer = $this->officerLabel($request);
+        $requesterName = $request->user?->name ?: 'ผู้ยื่นคำขอ';
+        $link = $this->link($request);
+        $subject = '[SCi-Safety] แจ้งให้ไปติดต่อสำนักงาน รปภ.มข. · คำขอเลขที่ '.$request->reference;
+        $body = $this->html(
+            'เรียน '.$requesterName,
+            [
+                'คำขออนุญาตดูภาพวงจรปิดเลขที่ <strong>'.$this->e($request->reference).'</strong> ได้รับการพิจารณาแล้วว่า<strong>ควรไปติดต่อสำนักงาน รปภ.มข.</strong> โดยตรง',
+                'เจ้าหน้าที่ผู้ดำเนินการ: <strong>'.$this->e($officer).'</strong>',
+                $this->summaryBlock($request),
+                'ข้อความจากเจ้าหน้าที่ผู้รับผิดชอบคำขอ:<br><em>'.$this->e($note).'</em>',
+                'คำขอนี้ไม่ได้ส่งต่อไปยังผู้บริหารของคณะ ท่านสามารถเข้าดูรายละเอียดในระบบได้จากลิงก์ด้านล่าง',
+            ],
+            $link,
+            'เปิดคำขอในระบบ'
+        );
+
+        $this->safeSend([$to], $subject, $body);
+    }
+
     public function notifyRequesterMoreInfo(ViewingRequest $request, string $note): void
     {
         if ($request->status !== RequestStatus::MoreInfo) {

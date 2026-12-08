@@ -28,7 +28,7 @@
                     ? 'ค้างที่เจ้าหน้าที่ · รอบันทึกหลังดูภาพ'
                     : 'ค้างที่ผู้ยื่น · รอยืนยันนัด',
                 \App\Enums\RequestStatus::Viewed => 'ค้างที่เจ้าหน้าที่ · รอปิดคำขอ',
-                \App\Enums\RequestStatus::Rejected, \App\Enums\RequestStatus::NoFootage => 'ค้างที่เจ้าหน้าที่ · รอปิดคำขอ',
+                \App\Enums\RequestStatus::Rejected, \App\Enums\RequestStatus::NoFootage, \App\Enums\RequestStatus::ReferSecurity => 'ค้างที่เจ้าหน้าที่ · รอปิดคำขอ',
                 \App\Enums\RequestStatus::Closed => 'ปิดเรื่องแล้ว',
             };
         };
@@ -43,7 +43,7 @@
                 \App\Enums\RequestStatus::PendingDean => 'ติดตามผลรองคณบดีฝ่ายบริหาร',
                 \App\Enums\RequestStatus::Approved => 'เปิดฟอร์มนัดหมาย',
                 \App\Enums\RequestStatus::Scheduled => $item->appointment_confirmed_at ? 'บันทึกหลังดูภาพ' : 'รอผู้ยื่นยืนยันนัด',
-                \App\Enums\RequestStatus::Viewed, \App\Enums\RequestStatus::Rejected, \App\Enums\RequestStatus::NoFootage => 'ปิดคำขอ',
+                \App\Enums\RequestStatus::Viewed, \App\Enums\RequestStatus::Rejected, \App\Enums\RequestStatus::NoFootage, \App\Enums\RequestStatus::ReferSecurity => 'ปิดคำขอ',
                 \App\Enums\RequestStatus::Closed => 'ดูรายละเอียด',
             };
         };
@@ -52,7 +52,7 @@
             return match ($item->status) {
                 \App\Enums\RequestStatus::Approved => '#schedule',
                 \App\Enums\RequestStatus::Submitted => '#camera',
-                \App\Enums\RequestStatus::Viewed, \App\Enums\RequestStatus::Rejected, \App\Enums\RequestStatus::NoFootage => '#close-request',
+                \App\Enums\RequestStatus::Viewed, \App\Enums\RequestStatus::Rejected, \App\Enums\RequestStatus::NoFootage, \App\Enums\RequestStatus::ReferSecurity => '#close-request',
                 default => '',
             };
         };
@@ -64,6 +64,7 @@
             \App\Enums\RequestStatus::Viewed,
             \App\Enums\RequestStatus::Rejected,
             \App\Enums\RequestStatus::NoFootage,
+            \App\Enums\RequestStatus::ReferSecurity,
         ];
     @endphp
 
@@ -416,6 +417,7 @@
         .queue-card.accent-slate { --status-accent: #475569; --status-ink: #334155; background: linear-gradient(180deg, #f8fafc 0%, #fff 60%); border-color: #cbd5e1; }
         .queue-card.accent-rose { --status-accent: #e11d48; --status-ink: #be123c; background: linear-gradient(180deg, #fff1f2 0%, #fff 60%); border-color: #fecdd3; }
         .queue-card.accent-stone { --status-accent: #78716c; --status-ink: #57534e; background: linear-gradient(180deg, #fafaf9 0%, #fff 60%); border-color: #d6d3d1; }
+        .queue-card.accent-fuchsia { --status-accent: #c026d3; --status-ink: #a21caf; background: linear-gradient(180deg, #fdf4ff 0%, #fff 60%); border-color: #f0abfc; }
 
         .queue-empty {
             padding: 1.4rem; border-radius: 14px; border: 1px dashed #fda4af;

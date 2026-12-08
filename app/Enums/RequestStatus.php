@@ -15,6 +15,7 @@ enum RequestStatus: string
     case Closed = 'closed';
     case Rejected = 'rejected';
     case NoFootage = 'no_footage';
+    case ReferSecurity = 'refer_security';
 
     public function label(): string
     {
@@ -30,6 +31,7 @@ enum RequestStatus: string
             self::Closed => 'ปิดเรื่อง',
             self::Rejected => 'ไม่เห็นชอบ',
             self::NoFootage => 'ไม่พบภาพหรือไม่มีกล้อง',
+            self::ReferSecurity => 'ให้ไปติดต่อสำนักงาน รปภ.มข.',
         };
     }
 
@@ -39,6 +41,7 @@ enum RequestStatus: string
             self::Approved, self::Scheduled, self::Viewed, self::Closed => 'success',
             self::MoreInfo, self::NoFootage => 'warning',
             self::Rejected => 'danger',
+            self::ReferSecurity => 'info',
             default => 'info',
         };
     }
@@ -60,6 +63,7 @@ enum RequestStatus: string
             self::Closed => 'slate',
             self::Rejected => 'rose',
             self::NoFootage => 'stone',
+            self::ReferSecurity => 'fuchsia',
         };
     }
 
@@ -76,6 +80,7 @@ enum RequestStatus: string
             self::Closed => 'flag',
             self::Rejected => 'alert',
             self::NoFootage => 'camera',
+            self::ReferSecurity => 'building',
         };
     }
 
@@ -93,6 +98,7 @@ enum RequestStatus: string
             self::Closed => 'ปิดเรื่องเรียบร้อย',
             self::Rejected => 'ไม่ได้รับความเห็นชอบ',
             self::NoFootage => 'ไม่พบภาพในช่วงที่แจ้ง',
+            self::ReferSecurity => 'แนะนำให้ติดต่อสำนักงาน รปภ.มข.',
         };
     }
 }

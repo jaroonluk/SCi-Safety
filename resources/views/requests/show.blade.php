@@ -290,6 +290,21 @@
                 <p class="alert" style="background:var(--warn-bg);color:var(--warn);margin:0.75rem 0 0">เมื่อกดปุ่มด้านล่าง ระบบจะส่งอีเมลแจ้งผู้ยื่นคำขอทันที</p>
                 <button class="btn btn-warn" type="submit" style="margin-top:0.85rem"><x-icon name="message" /> ขอข้อมูลเพิ่มและแจ้งผู้ยื่นทางอีเมล</button>
             </form>
+            <form method="POST" action="{{ route('requests.refer-security', $viewingRequest) }}" class="action-panel tone-security" style="margin-top:1rem">
+                @csrf
+                <div class="action-panel-head">
+                    <span class="action-panel-icon"><x-icon name="building" /></span>
+                    <div>
+                        <h2>ให้ไปติดต่อสำนักงาน รปภ.มข.</h2>
+                        <p>ใช้เมื่อคำขอนี้อยู่นอกขอบเขตของคณะ ระบบจะบันทึกชื่อเจ้าหน้าที่ที่ดำเนินการ แจ้งข้อความกลับผู้ยื่นทางอีเมล และ<strong>ไม่ส่งต่อให้ผู้อำนวยการกองบริหารงานคณะหรือรองคณบดีฝ่ายบริหาร</strong></p>
+                    </div>
+                </div>
+                <label class="field">ข้อความแจ้งผู้ยื่นคำขอ
+                    <textarea name="message" required placeholder="เช่น กรุณาติดต่อสำนักงาน รปภ.มข. ที่ ... / เหตุผลที่แนะนำให้ไปติดต่อโดยตรง">{{ old('message') }}</textarea>
+                </label>
+                <p class="security-hint">เมื่อกดปุ่มด้านล่าง ระบบจะบันทึกการพิจารณาและส่งอีเมลถึงผู้ยื่นคำขอทันที พร้อมข้อความที่กรอกไว้</p>
+                <button class="btn btn-security" type="submit" style="margin-top:0.85rem"><x-icon name="building" /> ให้ไปติดต่อสำนักงาน รปภ.มข. และแจ้งผู้ยื่น</button>
+            </form>
             <script>
                 (() => {
                     const sheet = document.getElementById('officer-reject-sheet');
@@ -345,7 +360,7 @@
             </form>
         @endif
 
-        @if ($isOfficer && in_array($viewingRequest->status, [\App\Enums\RequestStatus::Viewed, \App\Enums\RequestStatus::NoFootage, \App\Enums\RequestStatus::Rejected], true))
+        @if ($isOfficer && in_array($viewingRequest->status, [\App\Enums\RequestStatus::Viewed, \App\Enums\RequestStatus::NoFootage, \App\Enums\RequestStatus::Rejected, \App\Enums\RequestStatus::ReferSecurity], true))
             <form id="close-request" method="POST" action="{{ route('requests.close', $viewingRequest) }}" class="action-panel tone-close">
                 @csrf
                 <div class="action-panel-head">
@@ -611,6 +626,8 @@
         .progress-badge.tone-rose .progress-badge-ico { background: #e11d48; }
         .progress-badge.tone-stone { border-color: #d6d3d1; background: #fafaf9; }
         .progress-badge.tone-stone .progress-badge-ico { background: #78716c; }
+        .progress-badge.tone-fuchsia { border-color: #f0abfc; background: #fdf4ff; }
+        .progress-badge.tone-fuchsia .progress-badge-ico { background: #c026d3; }
 
         .progress-meter {
             height: 0.55rem;
@@ -903,6 +920,22 @@
         .action-panel.tone-close .action-panel-icon { background: #475569; }
         .action-panel.tone-review { border-color: #c7d2fe; background: linear-gradient(180deg, #eef2ff 0%, #ffffff 55%); }
         .action-panel.tone-review .action-panel-icon { background: #4f46e5; }
+        .action-panel.tone-security {
+            border-color: #e879f9;
+            background: linear-gradient(180deg, #fdf4ff 0%, #ffffff 55%);
+            box-shadow: 0 0 0 1px rgba(192, 38, 211, 0.08);
+        }
+        .action-panel.tone-security .action-panel-icon { background: #c026d3; }
+        .action-panel.tone-security h2 { color: #86198f; }
+        .security-hint {
+            margin: 0.75rem 0 0;
+            padding: 0.7rem 0.85rem;
+            border-radius: 10px;
+            background: #fae8ff;
+            color: #86198f;
+            font-size: 0.92rem;
+            line-height: 1.45;
+        }
 
         .btn-danger { background: #be123c; color: #fff; }
         .btn-danger:hover { background: #9f1239; }
@@ -912,6 +945,8 @@
         .btn-teal:hover { background: #0f766e; }
         .btn-slate { background: #475569; color: #fff; }
         .btn-slate:hover { background: #334155; }
+        .btn-security { background: #c026d3; color: #fff; }
+        .btn-security:hover { background: #a21caf; }
         .btn.is-picked { box-shadow: 0 0 0 3px rgba(253, 164, 175, 0.55); transform: translateY(-1px); }
         .decision-bar .btn { min-width: 10.5rem; }
     </style>

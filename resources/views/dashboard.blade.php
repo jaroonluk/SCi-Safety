@@ -186,7 +186,8 @@
         $work = match ($role) {
             \App\Enums\UserRole::CctvAdmin => [
                 ['queue', 'clipboard', 'ตรวจสอบคำขอ', 'ตรวจคำขอ บันทึกผลกล้อง และนัดดูภาพภายใต้การควบคุม', 'tone-amber'],
-                ['cameras.index', 'camera', 'ทะเบียนกล้อง', 'ตรวจเช็กรายเดือน งานซ่อม และจุดที่ยังไม่มีกล้อง', 'tone-blue'],
+                ['cameras.index', 'camera', 'ทะเบียนกล้อง', 'ตรวจเช็กรายเดือน งานซ่อม จุดเสี่ยง และสถิติความคุ้มค่า', 'tone-blue'],
+                ['reports.index', 'chart', 'รายงาน', 'ดูสถิติกล้อง การซ่อม และบริการขอดูภาพรายปี', 'tone-amber'],
             ],
             \App\Enums\UserRole::Director, \App\Enums\UserRole::AssociateDean => [
                 ['reviews', 'scale', 'พิจารณาคำขอ', 'เห็นชอบ ขอข้อมูลเพิ่ม หรือส่งต่อกรณีสำคัญ', 'tone-blue'],

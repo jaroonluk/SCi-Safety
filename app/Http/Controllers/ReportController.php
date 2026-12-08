@@ -9,16 +9,27 @@ use App\Models\Camera;
 use App\Models\CoverageGap;
 use App\Models\RepairTicket;
 use App\Models\ViewingRequest;
+use App\Services\CameraFleetInsights;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
+    public function __construct(
+        private readonly CameraFleetInsights $fleetInsights,
+    ) {}
+
     public function index(): View
     {
         $requests = ViewingRequest::query()->get();
-        $closed = $requests->whereIn('status', [RequestStatus::Closed, RequestStatus::Viewed, RequestStatus::Rejected, RequestStatus::NoFootage]);
+        $closed = $requests->whereIn('status', [
+            RequestStatus::Closed,
+            RequestStatus::Viewed,
+            RequestStatus::Rejected,
+            RequestStatus::NoFootage,
+            RequestStatus::ReferSecurity,
+        ]);
         $approved = $requests->whereIn('status', [RequestStatus::Approved, RequestStatus::Scheduled, RequestStatus::Viewed, RequestStatus::Closed]);
         $rejected = $requests->where('status', RequestStatus::Rejected);
         $noFootage = $requests->where('status', RequestStatus::NoFootage);
@@ -29,6 +40,7 @@ class ReportController extends Controller
             RequestStatus::MoreInfo,
         ]);
         $decided = $approved->count() + $rejected->count();
+        $fleet = $this->fleetInsights->summary();
 
         return view('reports.index', [
             'total' => $requests->count(),
@@ -36,8 +48,9 @@ class ReportController extends Controller
             'approvalRate' => $decided === 0 ? 0 : (int) round(($approved->count() / $decided) * 100),
             'averageDays' => $this->averageDays($closed),
             'gaps' => CoverageGap::query()->latest()->limit(20)->get(),
-            'cameras' => Camera::query()->count(),
-            'openTickets' => RepairTicket::query()->where('status', '!=', 'done')->count(),
+            'cameras' => $fleet['cameras_total'],
+            'openTickets' => $fleet['open_repairs'],
+            'fleet' => $fleet,
             'statusChart' => $this->proportionChart(
                 $requests->groupBy(fn (ViewingRequest $row) => $row->status->value),
                 collect(RequestStatus::cases())->mapWithKeys(fn (RequestStatus $status) => [
@@ -171,6 +184,7 @@ class ReportController extends Controller
             RequestStatus::Closed => '#57534e',
             RequestStatus::Rejected => '#be123c',
             RequestStatus::NoFootage => '#78716c',
+            RequestStatus::ReferSecurity => '#c026d3',
         };
     }
 

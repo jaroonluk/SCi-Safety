@@ -67,6 +67,8 @@
             </article>
         </div>
 
+        @include('partials.fleet-value', ['fleet' => $fleet, 'compact' => true])
+
         <div class="report-charts">
             <article class="chart-card">
                 <div class="chart-card-head">

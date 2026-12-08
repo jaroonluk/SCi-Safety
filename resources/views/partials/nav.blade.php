@@ -36,7 +36,8 @@
         $showCreate = true;
         $createLabel = 'บันทึกคำขอแทน';
         $more = [
-            $link('cameras.index', 'camera', 'ทะเบียนกล้อง', 'ตรวจประจำเดือน งานซ่อม และจุดเสี่ยง', ['cameras.index'], 'งานกล้อง'),
+            $link('cameras.index', 'camera', 'ทะเบียนกล้อง', 'ตรวจประจำเดือน งานซ่อม จุดเสี่ยง และสถิติความคุ้มค่า', ['cameras.index'], 'งานกล้อง'),
+            $link('reports.index', 'chart', 'รายงาน', 'สถิติกล้อง การซ่อม และบริการขอดูภาพรายปี', ['reports.index'], 'งานกล้อง'),
             $link('requests.index', 'clipboard', 'ติดตามคำขอ', 'สถานะคำขอและนัดดูภาพ', ['requests.index', 'requests.show', 'appointments.index']),
         ];
     } else {

@@ -7,6 +7,7 @@ use App\Models\CameraInspection;
 use App\Models\CoverageGap;
 use App\Models\RepairTicket;
 use App\Services\AuditLogger;
+use App\Services\CameraFleetInsights;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,10 @@ use Illuminate\Validation\Rule;
 
 class CameraController extends Controller
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly CameraFleetInsights $insights,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -54,6 +58,7 @@ class CameraController extends Controller
             'editGap' => $request->filled('edit_gap')
                 ? CoverageGap::query()->find($request->integer('edit_gap'))
                 : null,
+            'fleet' => $this->insights->summary(),
         ]);
     }
 

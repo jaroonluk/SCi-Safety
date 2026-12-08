@@ -35,6 +35,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:cctv_admin')->group(function () {
         Route::get('/queue', [WorkflowController::class, 'queue'])->name('queue');
         Route::post('/requests/{viewingRequest}/technical', [WorkflowController::class, 'technical'])->name('requests.technical');
+        Route::post('/requests/{viewingRequest}/refer-security', [WorkflowController::class, 'referSecurity'])->name('requests.refer-security');
         Route::post('/requests/{viewingRequest}/more-info', [WorkflowController::class, 'moreInfo'])->name('requests.more');
         Route::post('/requests/{viewingRequest}/schedule', [WorkflowController::class, 'schedule'])->name('requests.schedule');
         Route::post('/requests/{viewingRequest}/viewing', [WorkflowController::class, 'viewing'])->name('requests.viewing');
@@ -56,6 +57,9 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:director,associate_dean,super_admin')->group(function () {
         Route::get('/reviews', [WorkflowController::class, 'inbox'])->name('reviews');
         Route::post('/requests/{viewingRequest}/decide', [WorkflowController::class, 'decide'])->name('requests.decide');
+    });
+
+    Route::middleware('role:cctv_admin,director,associate_dean,super_admin')->group(function () {
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
     });

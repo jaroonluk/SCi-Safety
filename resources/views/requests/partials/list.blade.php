@@ -17,6 +17,7 @@
         ['key' => 'stop', 'label' => 'ไม่สามารถดูภาพ', 'icon' => 'camera', 'match' => fn ($item) => in_array($item->status, [
             \App\Enums\RequestStatus::Rejected,
             \App\Enums\RequestStatus::NoFootage,
+            \App\Enums\RequestStatus::ReferSecurity,
         ], true)],
     ];
 
@@ -227,6 +228,7 @@
     .track-card.accent-slate { --status-accent: #475569; --status-ink: #334155; background: linear-gradient(180deg, #f8fafc 0%, #ffffff 58%); border-color: #cbd5e1; }
     .track-card.accent-rose { --status-accent: #e11d48; --status-ink: #be123c; background: linear-gradient(180deg, #fff1f2 0%, #ffffff 58%); border-color: #fecdd3; }
     .track-card.accent-stone { --status-accent: #78716c; --status-ink: #57534e; background: linear-gradient(180deg, #fafaf9 0%, #ffffff 58%); border-color: #d6d3d1; }
+    .track-card.accent-fuchsia { --status-accent: #c026d3; --status-ink: #a21caf; background: linear-gradient(180deg, #fdf4ff 0%, #ffffff 58%); border-color: #f0abfc; }
 
     .track-empty {
         padding: 1.4rem 1.2rem;

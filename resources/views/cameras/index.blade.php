@@ -48,6 +48,8 @@
             @endif
         </header>
 
+        @include('partials.fleet-value', ['fleet' => $fleet, 'compact' => false])
+
         <div class="cam-layout">
             <section class="card page cam-panel" id="cameras">
                 <div class="cam-panel-head">

@@ -162,6 +162,50 @@ class RequestMailNotificationTest extends TestCase
         });
     }
 
+    public function test_officer_refer_security_emails_requester_with_message_and_skips_executives(): void
+    {
+        $officer = User::factory()->create([
+            'role' => UserRole::CctvAdmin,
+            'name' => 'เจ้าหน้าที่แนะ รปภ.',
+            'email' => 'refer-officer@kku.ac.th',
+        ]);
+        $requester = User::factory()->create([
+            'name' => 'ผู้ยื่นที่ต้องติดต่อ รปภ.',
+            'email' => 'refer-requester@kkumail.com',
+        ]);
+        $record = $this->request($requester, ['reference' => 'SCI-MAIL-REFER']);
+
+        $this->actingAs($officer)->post(route('requests.refer-security', $record), [
+            'message' => 'กรุณาติดต่อสำนักงาน รปภ.มข. ที่อาคารอธิการ เพื่อดำเนินการต่อ',
+        ])->assertRedirect();
+
+        $fresh = $record->fresh();
+        $this->assertSame(RequestStatus::ReferSecurity, $fresh->status);
+        $this->assertSame('refer_security', $fresh->officer_decision);
+        $this->assertSame($officer->id, $fresh->officer_reviewed_by_id);
+        $this->assertStringContainsString('กรุณาติดต่อสำนักงาน รปภ.มข.', (string) $fresh->technical_note);
+
+        Http::assertSent(function ($request) use ($officer, $record) {
+            return $request->url() === 'https://api.kku.ac.th/v3/email/send'
+                && $request['to'] === 'jaroonluk@kku.ac.th'
+                && str_contains((string) $request['subject'], 'SCI-MAIL-REFER')
+                && str_contains((string) $request['subject'], 'รปภ.มข.')
+                && str_contains((string) $request['message'], 'ผู้ยื่นที่ต้องติดต่อ รปภ.')
+                && str_contains((string) $request['message'], $officer->name)
+                && str_contains((string) $request['message'], 'กรุณาติดต่อสำนักงาน รปภ.มข. ที่อาคารอธิการ เพื่อดำเนินการต่อ')
+                && str_contains((string) $request['message'], 'ไม่ได้ส่งต่อไปยังผู้บริหาร')
+                && str_contains((string) $request['message'], route('requests.show', $record, absolute: true));
+        });
+
+        Http::assertNotSent(function ($request) {
+            return $request->url() === 'https://api.kku.ac.th/v3/email/send'
+                && (
+                    str_contains((string) $request['message'], 'เรียน ผู้อำนวยการกองบริหารงานคณะ')
+                    || str_contains((string) $request['message'], 'เรียน รองคณบดีฝ่ายบริหาร')
+                );
+        });
+    }
+
     public function test_director_escalate_and_approve_redirect_with_role_wording(): void
     {
         $responsible = User::factory()->create([

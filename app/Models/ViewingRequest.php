@@ -207,7 +207,7 @@ class ViewingRequest extends Model
 
         $current = match ($this->status) {
             RequestStatus::Submitted, RequestStatus::MoreInfo => 1,
-            RequestStatus::NoFootage => 1,
+            RequestStatus::NoFootage, RequestStatus::ReferSecurity => 1,
             RequestStatus::PendingDirector, RequestStatus::PendingDean => 2,
             RequestStatus::Rejected => ($this->officer_decision === 'reject') ? 1 : 2,
             RequestStatus::Approved, RequestStatus::Scheduled => 3,
@@ -217,7 +217,11 @@ class ViewingRequest extends Model
         };
 
         $finished = $this->status === RequestStatus::Closed;
-        $stopped = in_array($this->status, [RequestStatus::Rejected, RequestStatus::NoFootage], true);
+        $stopped = in_array($this->status, [
+            RequestStatus::Rejected,
+            RequestStatus::NoFootage,
+            RequestStatus::ReferSecurity,
+        ], true);
         $nearEnd = $this->status === RequestStatus::Viewed;
 
         if ($this->on_behalf && $this->officer_decision === 'approve') {
@@ -230,6 +234,9 @@ class ViewingRequest extends Model
             $definitions[2]['hint'] = 'อยู่ที่ผู้อำนวยการกองบริหารงานคณะพิจารณา';
         } elseif ($this->status === RequestStatus::MoreInfo) {
             $definitions[1]['hint'] = 'อยู่ระหว่างรอข้อมูลจากผู้ยื่นคำขอ';
+        } elseif ($this->status === RequestStatus::ReferSecurity) {
+            $definitions[1]['hint'] = 'แนะนำให้ไปติดต่อสำนักงาน รปภ.มข.';
+            $definitions[1]['icon'] = 'building';
         } elseif ($this->requesterHasRepliedInfo()) {
             $definitions[1]['hint'] = 'ผู้ยื่นส่งข้อมูลกลับมาแล้ว รอเจ้าหน้าที่ตรวจต่อ';
         } elseif ($this->status === RequestStatus::Approved) {
@@ -280,6 +287,7 @@ class ViewingRequest extends Model
             RequestStatus::Closed => 'ครบทั้ง 5 ขั้นตอนแล้ว · เรื่องนี้ปิดเรียบร้อย',
             RequestStatus::Rejected => 'หยุดที่ขั้นตอนพิจารณา · คำขอไม่ได้รับความเห็นชอบ อ่านเหตุผลด้านล่างได้',
             RequestStatus::NoFootage => 'หยุดที่ขั้นตอนตรวจกล้อง · ช่วงนี้ยังไม่มีภาพที่ใช้ได้',
+            RequestStatus::ReferSecurity => 'หยุดที่ขั้นตอนตรวจ · แนะนำให้ไปติดต่อสำนักงาน รปภ.มข. โดยตรง',
             default => 'เจ้าหน้าที่และผู้บริหารกำลังดำเนินการตามลำดับขั้นตอน',
         };
 

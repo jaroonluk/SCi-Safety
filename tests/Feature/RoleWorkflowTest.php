@@ -34,6 +34,7 @@ class RoleWorkflowTest extends TestCase
         $this->actingAs($admin)->get('/')->assertOk()->assertSee('ตรวจสอบคำขอ');
         $this->actingAs($admin)->get(route('queue'))->assertOk()->assertSee('ตรวจสอบคำขอ');
         $this->actingAs($admin)->get(route('cameras.index'))->assertOk();
+        $this->actingAs($admin)->get(route('reports.index'))->assertOk()->assertSee('ความคุ้มค่าของระบบกล้อง');
         $this->actingAs($admin)->get(route('reviews'))->assertForbidden();
         $this->actingAs($admin)->get(route('admin.users'))->assertForbidden();
 
@@ -178,6 +179,46 @@ class RoleWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('ยังไม่มีหนังสือจากหน่วยงานภายนอก')
             ->assertSee('ผลการพิจารณา · ผู้อำนวยการกองบริหารงานคณะ');
+    }
+
+    public function test_officer_can_refer_requester_to_campus_security_without_executive_review(): void
+    {
+        $owner = User::factory()->create();
+        $admin = User::factory()->create([
+            'role' => UserRole::CctvAdmin,
+            'name' => 'เจ้าหน้าที่ส่งต่อ รปภ.',
+        ]);
+        $record = $this->request($owner, ['reference' => 'SCI-REFER-0001']);
+
+        $this->actingAs($admin)->post(route('requests.refer-security', $record), [
+            'message' => 'กรุณาติดต่อสำนักงาน รปภ.มข. โดยตรง',
+        ])->assertRedirect();
+
+        $fresh = $record->fresh();
+        $this->assertSame(RequestStatus::ReferSecurity, $fresh->status);
+        $this->assertSame('refer_security', $fresh->officer_decision);
+        $this->assertSame($admin->id, $fresh->officer_reviewed_by_id);
+        $this->assertSame('กรุณาติดต่อสำนักงาน รปภ.มข. โดยตรง', $fresh->technical_note);
+        $this->assertTrue(
+            AuditLog::query()
+                ->where('action', 'request.refer_security')
+                ->where('subject_id', $record->id)
+                ->where('properties->to_status', RequestStatus::ReferSecurity->value)
+                ->exists()
+        );
+
+        $this->actingAs($owner)
+            ->get(route('requests.show', $record))
+            ->assertOk()
+            ->assertSee('ให้ไปติดต่อสำนักงาน รปภ.มข.')
+            ->assertSee('กรุณาติดต่อสำนักงาน รปภ.มข. โดยตรง')
+            ->assertSee($admin->name)
+            ->assertDontSee('รอผู้อำนวยการกองบริหารงานคณะพิจารณา');
+
+        $this->actingAs($admin)
+            ->post(route('requests.close', $record))
+            ->assertRedirect();
+        $this->assertSame(RequestStatus::Closed, $record->fresh()->status);
     }
 
     public function test_missing_footage_becomes_a_coverage_gap_and_supervised_viewing_is_logged(): void

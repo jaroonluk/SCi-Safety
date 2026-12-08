@@ -58,12 +58,23 @@
                     @if ($viewingRequest->officer_decision)
                         <div class="review-fact">
                             <span>ความเห็น</span>
-                            <strong>{{ $viewingRequest->officer_decision === 'approve' ? 'เห็นชอบคำขอ' : 'ไม่เห็นชอบคำขอ' }}</strong>
+                            <strong>
+                                @switch ($viewingRequest->officer_decision)
+                                    @case('approve')
+                                        เห็นชอบคำขอ
+                                        @break
+                                    @case('refer_security')
+                                        ให้ไปติดต่อสำนักงาน รปภ.มข.
+                                        @break
+                                    @default
+                                        ไม่เห็นชอบคำขอ
+                                @endswitch
+                            </strong>
                         </div>
                     @endif
                     @if ($viewingRequest->technical_note)
                         <div class="review-note">
-                            <span>ข้อความถึงผู้บริหาร / ผู้ยื่น</span>
+                            <span>{{ $viewingRequest->officer_decision === 'refer_security' ? 'ข้อความแจ้งผู้ยื่นคำขอ' : 'ข้อความถึงผู้บริหาร / ผู้ยื่น' }}</span>
                             <p>{{ $viewingRequest->technical_note }}</p>
                         </div>
                     @endif

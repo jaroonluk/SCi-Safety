@@ -62,6 +62,7 @@ class WorkflowController extends Controller
                 RequestStatus::Viewed,
                 RequestStatus::Rejected,
                 RequestStatus::NoFootage,
+                RequestStatus::ReferSecurity,
             ])->count(),
             'director' => (clone $base)->where('status', RequestStatus::PendingDirector)->count(),
             'dean' => (clone $base)->where('status', RequestStatus::PendingDean)->count(),
@@ -71,6 +72,7 @@ class WorkflowController extends Controller
                 RequestStatus::Viewed,
                 RequestStatus::Rejected,
                 RequestStatus::NoFootage,
+                RequestStatus::ReferSecurity,
             ])->count(),
             'closed' => (clone $base)->where('status', RequestStatus::Closed)->count(),
         ];
@@ -87,6 +89,7 @@ class WorkflowController extends Controller
                 RequestStatus::Viewed,
                 RequestStatus::Rejected,
                 RequestStatus::NoFootage,
+                RequestStatus::ReferSecurity,
             ]),
             'director' => $query->where('status', RequestStatus::PendingDirector),
             'dean' => $query->where('status', RequestStatus::PendingDean),
@@ -95,6 +98,7 @@ class WorkflowController extends Controller
                 RequestStatus::Viewed,
                 RequestStatus::Rejected,
                 RequestStatus::NoFootage,
+                RequestStatus::ReferSecurity,
             ]),
             'closed' => $query->where('status', RequestStatus::Closed),
             default => $query,
@@ -204,6 +208,39 @@ class WorkflowController extends Controller
             : 'บันทึกผลตรวจและส่งเรื่องให้ผู้อำนวยการกองบริหารงานคณะพิจารณาแล้ว';
 
         return back()->with('status', $message);
+    }
+
+    public function referSecurity(Request $request, int $viewingRequest): RedirectResponse
+    {
+        $record = ViewingRequest::query()->findOrFail($viewingRequest);
+        abort_unless($record->status === RequestStatus::Submitted, 403);
+
+        $data = $request->validate([
+            'message' => ['required', 'string', 'max:2000'],
+        ]);
+        $note = trim($data['message']);
+
+        $record->update([
+            'technical_note' => $note,
+            'officer_decision' => 'refer_security',
+            'officer_reviewed_by_id' => $request->user()->id,
+            'high_risk' => false,
+            'status' => RequestStatus::ReferSecurity,
+            'resume_status' => null,
+        ]);
+
+        $this->audit->record($request->user(), 'request.refer_security', [
+            'reference' => $record->reference,
+            'message' => $note,
+            'from_status' => RequestStatus::Submitted->value,
+            'to_status' => RequestStatus::ReferSecurity->value,
+            'actor_name' => $request->user()->name,
+            'actor_email' => $request->user()->email,
+        ], $request, $record->getMorphClass(), $record->id);
+
+        $this->notifier->notifyRequesterReferSecurity($record->fresh(), $note);
+
+        return back()->with('status', 'บันทึกแล้วว่าให้ไปติดต่อสำนักงาน รปภ.มข. และส่งอีเมลแจ้งผู้ยื่นคำขอแล้ว');
     }
 
     public function decide(Request $request, int $viewingRequest): RedirectResponse
@@ -369,7 +406,12 @@ class WorkflowController extends Controller
     public function close(Request $request, int $viewingRequest): RedirectResponse
     {
         $record = ViewingRequest::query()->findOrFail($viewingRequest);
-        abort_unless(in_array($record->status, [RequestStatus::Viewed, RequestStatus::NoFootage, RequestStatus::Rejected], true), 403);
+        abort_unless(in_array($record->status, [
+            RequestStatus::Viewed,
+            RequestStatus::NoFootage,
+            RequestStatus::Rejected,
+            RequestStatus::ReferSecurity,
+        ], true), 403);
 
         $previous = $record->status->value;
         $record->update(['status' => RequestStatus::Closed]);
