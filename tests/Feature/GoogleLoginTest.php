@@ -43,6 +43,30 @@ class GoogleLoginTest extends TestCase
             ->assertDontSee('นัดหมายดูภาพ', false);
     }
 
+    public function test_opening_logout_ends_the_session_instead_of_expiring_the_page(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'staff@kku.ac.th',
+            'account_type' => AccountType::Staff,
+        ]);
+
+        $this->actingAs($user)
+            ->get('/logout')
+            ->assertRedirect(route('login'));
+
+        $this->assertGuest();
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'auth.logout',
+            'user_id' => $user->id,
+        ]);
+
+        $this->actingAs($user)
+            ->post('/logout')
+            ->assertRedirect(route('login'));
+
+        $this->assertGuest();
+    }
+
     public function test_request_pages_require_login(): void
     {
         $this->get(route('requests.create'))->assertRedirect(route('login'));

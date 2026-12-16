@@ -86,6 +86,6 @@ Route::middleware('auth')->group(function () {
         ->name('admin.impersonate.role');
     Route::post('/admin/impersonate/leave', [ImpersonationController::class, 'leave'])
         ->name('admin.impersonate.leave');
-
-    Route::post('/logout', [GoogleAuthController::class, 'logout'])->name('logout');
 });
+
+Route::match(['get', 'post'], '/logout', [GoogleAuthController::class, 'logout'])->name('logout');

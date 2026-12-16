@@ -16,6 +16,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\EnsureRole::class,
         ]);
 
+        // Logout must succeed after the page token expires; a stale token was returning 419.
+        $middleware->validateCsrfTokens(except: [
+            'logout',
+        ]);
+
         // AEGIS / reverse proxy terminates TLS; trust forwarded proto/host so forms stay HTTPS.
         $middleware->trustProxies(
             at: '*',

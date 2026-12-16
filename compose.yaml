@@ -14,7 +14,7 @@ services:
             DB_PORT: '${DB_PORT:-3306}'
             DB_DATABASE: '${DB_DATABASE:-safetydb}'
             DB_USERNAME: '${DB_USERNAME:-safetydb}'
-            DB_PASSWORD: '${DB_PASSWORD:-safetydb}'
+            DB_PASSWORD: '${DB_PASSWORD-}'
         volumes:
             - '.:/var/www/html'
         depends_on:
